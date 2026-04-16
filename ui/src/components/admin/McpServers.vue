@@ -305,8 +305,8 @@
     import TopNavBar from "../layout/TopNavBar.vue";
     import NoData from "../layout/NoData.vue";
     import useRouteContext from "../../composables/useRouteContext";
-    import {useAxios} from "../../utils/axios";
-    import {apiUrl, baseUrl} from "override/utils/route";
+    import {useMcpStore, type McpServer} from "../../stores/mcp";
+    import {baseUrl} from "override/utils/route";
     import ServerNetwork from "vue-material-design-icons/ServerNetwork.vue";
     import Lock from "vue-material-design-icons/Lock.vue";
     import Web from "vue-material-design-icons/Web.vue";
@@ -321,18 +321,7 @@
     const routeInfo = computed(() => ({title: t("mcp.servers")}));
     useRouteContext(routeInfo);
 
-    interface McpServer {
-        id: string;
-        name: string;
-        namespace: string;
-        description?: string;
-        systemPrompt?: string;
-        serverType: "PRIVATE" | "PUBLIC";
-        authType: "BASIC" | "API_TOKEN" | "OAUTH2";
-        enabled: boolean;
-        iconUrl?: string;
-        isDefault: boolean;
-    }
+    const mcpStore = useMcpStore();
 
     interface McpForm {
         name: string;
@@ -350,7 +339,6 @@
 
     const DEFAULT_NAMESPACE = "_system";
 
-    const axios = useAxios();
     const servers = ref<McpServer[]>([]);
     const loading = ref(false);
 
@@ -369,19 +357,18 @@
     const connectingServer = ref<McpServer | null>(null);
     const copiedKey = ref<string | null>(null);
 
-    async function loadServers(): Promise<void> {
+    const loadServers = async (): Promise<void> => {
         loading.value = true;
         try {
-            const response = await axios.get(`${apiUrl()}/mcp`);
-            servers.value = response?.data?.results ?? [];
+            const result = await mcpStore.list();
+            servers.value = result?.results ?? [];
         } finally {
             loading.value = false;
         }
-    }
+    };
 
-    function sseUrl(server: McpServer): string {
-        return `${baseUrl}/api/v1/main/mcp/${server.id}/sse`;
-    }
+    const sseUrl = (server: McpServer): string =>
+        `${baseUrl}/api/v1/main/mcp/${server.id}/sse`;
 
     const claudeDesktopConfig = computed(() => {
         if (!connectingServer.value) return "";
@@ -404,7 +391,7 @@
         return `claude mcp add ${connectingServer.value.name} ${sseUrl(connectingServer.value)}`;
     });
 
-    function resetForm(): void {
+    const resetForm = (): void => {
         form.value = {
             name: "",
             description: "",
@@ -412,15 +399,15 @@
             serverType: "PRIVATE",
             authType: "BASIC",
         };
-    }
+    };
 
-    function openCreateModal(): void {
+    const openCreateModal = (): void => {
         editingServer.value = null;
         resetForm();
         showModal.value = true;
-    }
+    };
 
-    function openEditModal(server: McpServer): void {
+    const openEditModal = (server: McpServer): void => {
         editingServer.value = server;
         form.value = {
             name: server.name,
@@ -430,9 +417,9 @@
             authType: server.authType,
         };
         showModal.value = true;
-    }
+    };
 
-    async function saveServer(): Promise<void> {
+    const saveServer = async (): Promise<void> => {
         if (!formRef.value) return;
         await formRef.value.validate(async (valid) => {
             if (!valid) return;
@@ -446,45 +433,45 @@
                 enabled: editingServer.value?.enabled ?? false,
             };
             if (editingServer.value) {
-                await axios.put(`${apiUrl()}/mcp/${editingServer.value.id}`, payload);
+                await mcpStore.update(editingServer.value.id, payload);
             } else {
-                await axios.post(`${apiUrl()}/mcp`, payload);
+                await mcpStore.create(payload);
             }
             showModal.value = false;
             await loadServers();
         });
-    }
+    };
 
-    async function toggleServer(server: McpServer): Promise<void> {
-        await axios.patch(`${apiUrl()}/mcp/${server.id}/toggle`);
+    const toggleServer = async (server: McpServer): Promise<void> => {
+        await mcpStore.toggle(server.id);
         await loadServers();
-    }
+    };
 
-    function confirmDelete(server: McpServer): void {
+    const confirmDelete = (server: McpServer): void => {
         if (!confirm(t("mcp.delete_confirm"))) return;
         deleteServer(server);
-    }
+    };
 
-    async function deleteServer(server: McpServer): Promise<void> {
-        await axios.delete(`${apiUrl()}/mcp/${server.id}`);
+    const deleteServer = async (server: McpServer): Promise<void> => {
+        await mcpStore.remove(server.id);
         await loadServers();
-    }
+    };
 
-    function openConnectModal(server: McpServer): void {
+    const openConnectModal = (server: McpServer): void => {
         connectingServer.value = server;
         copiedKey.value = null;
         showConnectModal.value = true;
-    }
+    };
 
-    async function copyUrl(server: McpServer): Promise<void> {
+    const copyUrl = async (server: McpServer): Promise<void> => {
         await navigator.clipboard.writeText(sseUrl(server));
-    }
+    };
 
-    async function copyToClipboard(text: string, key: string): Promise<void> {
+    const copyToClipboard = async (text: string, key: string): Promise<void> => {
         await navigator.clipboard.writeText(text);
         copiedKey.value = key;
         setTimeout(() => { copiedKey.value = null; }, 2000);
-    }
+    };
 
     onMounted(loadServers);
 </script>
