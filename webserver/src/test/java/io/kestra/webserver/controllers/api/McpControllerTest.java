@@ -259,6 +259,50 @@ class McpControllerTest {
         assertThat(e.getStatus().getCode()).isEqualTo(HttpStatus.NOT_FOUND.getCode());
     }
 
+    @Test
+    void givenEnterpriseAuthType_whenCreate_thenForbiddenReturned() {
+        // Given — API_TOKEN requires EE; OSS edition is active in tests
+        ApiMcp mcp = new ApiMcp(null, "io.kestra.test.mcp", "test-mcp-" + IdUtils.create(),
+            "A description", null, null, Mcp.AuthType.API_TOKEN, true, null, false, null, null);
+
+        // When / Then
+        HttpClientResponseException e = Assertions.assertThrows(
+            HttpClientResponseException.class,
+            () -> client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcp.class)
+        );
+        assertThat(e.getStatus().getCode()).isEqualTo(HttpStatus.FORBIDDEN.getCode());
+    }
+
+    @Test
+    void givenBasicAuthType_whenCreate_thenMcpIsCreated() {
+        // Given — BASIC is the only auth type permitted in OSS
+        ApiMcp mcp = new ApiMcp(null, "io.kestra.test.mcp", "test-mcp-" + IdUtils.create(),
+            "A description", null, null, Mcp.AuthType.BASIC, true, null, false, null, null);
+
+        // When
+        ApiMcp created = client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcp.class);
+
+        // Then
+        assertThat(created).isNotNull();
+        assertThat(created.authType()).isEqualTo(Mcp.AuthType.BASIC);
+    }
+
+    @Test
+    void givenEnterpriseAuthType_whenUpdate_thenForbiddenReturned() {
+        // Given — create a valid MCP server first, then try to switch to an EE-only auth type
+        ApiMcp mcp = buildMcp(IdUtils.create());
+        ApiMcp created = client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcp.class);
+        ApiMcp update = new ApiMcp(null, created.namespace(), created.name(), created.description(),
+            null, null, Mcp.AuthType.OAUTH2, true, null, false, null, null);
+
+        // When / Then
+        HttpClientResponseException e = Assertions.assertThrows(
+            HttpClientResponseException.class,
+            () -> client.toBlocking().exchange(PUT(MCP_PATH + "/" + created.id(), update), ApiMcp.class)
+        );
+        assertThat(e.getStatus().getCode()).isEqualTo(HttpStatus.FORBIDDEN.getCode());
+    }
+
     /** Builds a valid {@link ApiMcp} request payload with a unique name. */
     private static ApiMcp buildMcp(String uniqueSuffix) {
         return new ApiMcp(null, "io.kestra.test.mcp", "test-mcp-" + uniqueSuffix,

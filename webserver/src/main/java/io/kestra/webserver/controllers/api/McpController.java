@@ -8,6 +8,7 @@ import io.kestra.core.exceptions.InvalidException;
 import io.kestra.core.mcp.models.Mcp;
 import io.kestra.core.mcp.repositories.McpRepositoryInterface;
 import io.kestra.core.tenant.TenantService;
+import io.kestra.core.utils.EditionProvider;
 import io.kestra.core.utils.IdUtils;
 import io.kestra.webserver.models.api.ApiMcp;
 import io.kestra.webserver.responses.PagedResults;
@@ -37,6 +38,9 @@ public class McpController {
 
     @Inject
     protected TenantService tenantService;
+
+    @Inject
+    private EditionProvider editionProvider;
 
     @ExecuteOn(TaskExecutors.IO)
     @Get
@@ -72,6 +76,8 @@ public class McpController {
             throw new InvalidException(mcp, "MCP name '" + Mcp.DEFAULT_NAME + "' is reserved");
         }
 
+        requireEnvCompatibleAuthType(mcp.authType());
+
         String id = IdUtils.from(mcp.name());
         if (mcpRepository.get(tenantId, id).isPresent()) {
             throw new ConflictException("MCP server already exists for id: '" + id + "'");
@@ -101,6 +107,8 @@ public class McpController {
             throw new InvalidException(mcp, "MCP name '" + Mcp.DEFAULT_NAME + "' is reserved");
         }
 
+        requireEnvCompatibleAuthType(mcp.authType());
+
         Mcp toSave = new Mcp(tenantId, id, mcp.namespace(),
             mcp.name(), mcp.description(), mcp.systemPrompt(), mcp.serverType(), mcp.authType(),
             mcp.enabled(), mcp.iconUrl(), false, false, null, null);
@@ -124,6 +132,12 @@ public class McpController {
         return mcpRepository.delete(tenantId, id)
             .map(ignored -> HttpResponse.<Void>status(HttpStatus.NO_CONTENT))
             .orElse(HttpResponse.status(HttpStatus.NOT_FOUND));
+    }
+
+    private void requireEnvCompatibleAuthType(Mcp.AuthType authType) {
+        if (editionProvider.get() == EditionProvider.Edition.OSS && authType != null && authType != Mcp.AuthType.BASIC) {
+            throw new HttpStatusException(HttpStatus.FORBIDDEN, "Auth type '" + authType + "' requires Enterprise Edition");
+        }
     }
 
     @ExecuteOn(TaskExecutors.IO)
