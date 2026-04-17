@@ -29,7 +29,7 @@
             >
                 <!-- Top row -->
                 <div class="mcp-card__header">
-                    <div class="mcp-card__icon">
+                    <div class="mcp-card__icon" :class="{'mcp-card__icon--dark-theme': server.iconUrl && server.iconTheme === 'DARK'}">
                         <img v-if="server.iconUrl" :src="server.iconUrl" alt="" width="40" height="40">
                         <ServerNetwork v-else class="mcp-card__icon-svg" />
                     </div>
@@ -106,6 +106,53 @@
                         :disabled="!!editingServer?.isDefault"
                         class="mcp-modal__name-input"
                     />
+                </el-form-item>
+
+                <el-form-item :label="t('mcp.icon')">
+                    <div class="mcp-modal__icon-upload">
+                        <button type="button" class="mcp-modal__icon-btn" @click="triggerIconPicker">
+                            <div class="mcp-modal__icon-btn-thumb" :class="{'mcp-modal__icon-btn-thumb--dark-theme': iconPreview && form.iconTheme === 'DARK'}">
+                                <img v-if="iconPreview" :src="iconPreview" alt="" class="mcp-modal__icon-btn-img">
+                                <ServerNetwork v-else class="mcp-modal__icon-btn-svg" />
+                            </div>
+                            <span class="mcp-modal__icon-btn-label">
+                                {{ iconPreview ? t("mcp.change_icon") : t("mcp.choose_icon") }}
+                            </span>
+                        </button>
+                        <div class="mcp-modal__icon-theme">
+                            <button
+                                type="button"
+                                class="mcp-modal__theme-btn"
+                                :class="{'mcp-modal__theme-btn--active': form.iconTheme === 'LIGHT'}"
+                                @click="form.iconTheme = 'LIGHT'"
+                            >
+                                {{ t("mcp.icon_theme_light") }}
+                            </button>
+                            <button
+                                type="button"
+                                class="mcp-modal__theme-btn"
+                                :class="{'mcp-modal__theme-btn--active': form.iconTheme === 'DARK'}"
+                                @click="form.iconTheme = 'DARK'"
+                            >
+                                {{ t("mcp.icon_theme_dark") }}
+                            </button>
+                        </div>
+                        <button
+                            v-if="iconPreview"
+                            type="button"
+                            class="mcp-modal__icon-remove"
+                            @click="removeIcon"
+                        >
+                            {{ t("mcp.remove_icon") }}
+                        </button>
+                        <input
+                            ref="iconPickerRef"
+                            type="file"
+                            accept=".png,.jpg,.jpeg,.webp,.svg"
+                            style="display: none"
+                            @change="onIconSelected"
+                        >
+                    </div>
                 </el-form-item>
 
                 <el-form-item :label="t('description')">
@@ -290,7 +337,7 @@
 </template>
 
 <script lang="ts" setup>
-    import {computed, onMounted, ref} from "vue";
+    import {computed, onMounted, ref, onUnmounted} from "vue";
     import {useI18n} from "vue-i18n";
     import type {FormInstance} from "element-plus";
     import {useMiscStore} from "override/stores/misc";
@@ -299,7 +346,7 @@
     import Modal from "../Modal.vue";
     import EeBadge from "../EeBadge.vue";
     import useRouteContext from "../../composables/useRouteContext";
-    import {useMcpStore, type McpServer} from "../../stores/mcp";
+    import {useMcpStore, type McpServer, type McpIconTheme} from "../../stores/mcp";
     import {baseUrl} from "override/utils/route";
     import ServerNetwork from "vue-material-design-icons/ServerNetwork.vue";
     import Lock from "vue-material-design-icons/Lock.vue";
@@ -324,6 +371,9 @@
         systemPrompt: string;
         serverType: "PRIVATE" | "PUBLIC";
         authType: "BASIC" | "API_TOKEN" | "OAUTH2";
+        iconFile: File | null;
+        removeIcon: boolean;
+        iconTheme: McpIconTheme | null;
     }
 
     const AUTH_OPTIONS = [
@@ -346,6 +396,42 @@
         systemPrompt: "",
         serverType: "PRIVATE",
         authType: "BASIC",
+        iconFile: null,
+        removeIcon: false,
+        iconTheme: null,
+    });
+
+    const iconPickerRef = ref<HTMLInputElement | null>(null);
+    const iconPreview = ref<string | null>(null);
+    let iconObjectUrl: string | null = null;
+
+    const triggerIconPicker = (): void => {
+        iconPickerRef.value?.click();
+    };
+
+    const onIconSelected = (event: Event): void => {
+        const file = (event.target as HTMLInputElement).files?.[0];
+        if (!file) return;
+        form.value.iconFile = file;
+        form.value.removeIcon = false;
+        if (iconObjectUrl) URL.revokeObjectURL(iconObjectUrl);
+        iconObjectUrl = URL.createObjectURL(file);
+        iconPreview.value = iconObjectUrl;
+    };
+
+    const removeIcon = (): void => {
+        form.value.iconFile = null;
+        form.value.removeIcon = true;
+        if (iconObjectUrl) {
+            URL.revokeObjectURL(iconObjectUrl);
+            iconObjectUrl = null;
+        }
+        iconPreview.value = null;
+        if (iconPickerRef.value) iconPickerRef.value.value = "";
+    };
+
+    onUnmounted(() => {
+        if (iconObjectUrl) URL.revokeObjectURL(iconObjectUrl);
     });
 
     const showConnectModal = ref(false);
@@ -393,7 +479,16 @@
             systemPrompt: "",
             serverType: "PRIVATE",
             authType: "BASIC",
+            iconFile: null,
+            removeIcon: false,
+            iconTheme: null,
         };
+        if (iconObjectUrl) {
+            URL.revokeObjectURL(iconObjectUrl);
+            iconObjectUrl = null;
+        }
+        iconPreview.value = null;
+        if (iconPickerRef.value) iconPickerRef.value.value = "";
     };
 
     const openCreateModal = (): void => {
@@ -404,13 +499,22 @@
 
     const openEditModal = (server: McpServer): void => {
         editingServer.value = server;
+        if (iconObjectUrl) {
+            URL.revokeObjectURL(iconObjectUrl);
+            iconObjectUrl = null;
+        }
         form.value = {
             name: server.name,
             description: server.description ?? "",
             systemPrompt: server.systemPrompt ?? "",
             serverType: server.serverType,
             authType: server.authType,
+            iconFile: null,
+            removeIcon: false,
+            iconTheme: server.iconTheme ?? null,
         };
+        iconPreview.value = server.iconUrl ?? null;
+        if (iconPickerRef.value) iconPickerRef.value.value = "";
         showModal.value = true;
     };
 
@@ -426,12 +530,23 @@
                 serverType: form.value.serverType,
                 authType: form.value.authType,
                 enabled: editingServer.value?.enabled ?? false,
+                iconTheme: form.value.iconTheme ?? undefined,
             };
+            let savedId: string;
             if (editingServer.value) {
-                await mcpStore.update(editingServer.value.id, payload);
+                const updated = await mcpStore.update(editingServer.value.id, payload);
+                savedId = updated.id;
             } else {
-                await mcpStore.create(payload);
+                const created = await mcpStore.create(payload);
+                savedId = created.id;
             }
+
+            if (form.value.iconFile) {
+                await mcpStore.uploadIcon(savedId, form.value.iconFile);
+            } else if (form.value.removeIcon) {
+                await mcpStore.deleteIcon(savedId);
+            }
+
             showModal.value = false;
             await loadServers();
         });
@@ -517,6 +632,10 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
+    }
+
+    &__icon--dark-theme {
+      background: var(--ks-content-primary);
     }
 
     &__icon-svg {
@@ -695,6 +814,112 @@
     &__auth-hint {
       font-size: 0.8125rem;
       color: var(--ks-content-secondary);
+    }
+
+    &__icon-upload {
+      display: flex;
+      align-items: center;
+      gap: 0.625rem;
+    }
+
+    &__icon-btn {
+      display: inline-flex;
+      align-items: center;
+      height: 48px;
+      padding: 0;
+      border: 1px solid var(--ks-border-primary);
+      border-radius: 8px;
+      background: var(--ks-background-card);
+      cursor: pointer;
+      overflow: hidden;
+      transition: border-color 0.15s;
+
+      &:hover {
+        border-color: $base-purple-400;
+      }
+    }
+
+    &__icon-btn-thumb {
+      width: 48px;
+      height: 48px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--ks-background-body);
+      border-right: 1px solid var(--ks-border-primary);
+    }
+
+    &__icon-btn-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    &__icon-btn-thumb--dark-theme {
+      background: var(--ks-content-primary);
+    }
+
+    &__icon-btn-svg {
+      color: var(--ks-content-tertiary);
+      font-size: 1.25rem;
+    }
+
+    &__icon-btn-label {
+      padding: 0 0.875rem;
+      font-size: 0.875rem;
+      color: var(--ks-content-primary);
+      white-space: nowrap;
+    }
+
+    &__icon-theme {
+      display: flex;
+      border: 1px solid var(--ks-border-primary);
+      border-radius: 8px;
+      overflow: hidden;
+      height: 48px;
+      flex-shrink: 0;
+    }
+
+    &__theme-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 0.875rem;
+      height: 100%;
+      background: var(--ks-background-card);
+      border: none;
+      cursor: pointer;
+      font-size: 0.875rem;
+      color: var(--ks-content-secondary);
+      transition: background 0.15s, color 0.15s;
+
+      & + & {
+        border-left: 1px solid var(--ks-border-primary);
+      }
+
+      &--active {
+        background: rgba($base-purple-400, 0.08);
+        color: $base-purple-400;
+        font-weight: 500;
+      }
+
+      &:hover:not(.mcp-modal__theme-btn--active) {
+        background: var(--ks-background-body);
+      }
+    }
+
+    &__icon-remove {
+      font-size: 0.8125rem;
+      color: var(--el-color-danger);
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+
+      &:hover {
+        text-decoration: underline;
+      }
     }
   }
 

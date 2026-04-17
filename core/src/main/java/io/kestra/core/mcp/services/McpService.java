@@ -38,6 +38,7 @@ public class McpService {
             Mcp.AuthType.BASIC,
             true,
             null,
+            null,
             false, false, null, null
         );
 

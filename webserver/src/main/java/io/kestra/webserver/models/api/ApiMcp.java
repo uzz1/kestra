@@ -44,6 +44,9 @@ public record ApiMcp(
     @Schema(description = "URL to the server icon.")
     String iconUrl,
 
+    @Schema(description = "Whether the icon is designed for a light or dark background.")
+    Mcp.IconTheme iconTheme,
+
     @Schema(description = "Whether this is the default MCP server, auto-provisioned per tenant.", accessMode = Schema.AccessMode.READ_ONLY)
     boolean isDefault,
 
@@ -55,11 +58,19 @@ public record ApiMcp(
 ) {
     /**
      * Creates an {@link ApiMcp} response DTO from a domain {@link Mcp}.
+     * <p>
+     * Internal {@code kestra://} icon URIs are translated to the public icon-serving endpoint
+     * so clients can use {@code iconUrl} directly as an image source.
      *
      * @param mcp the domain object
      * @return the corresponding API DTO
      */
     public static ApiMcp from(final Mcp mcp) {
+        String iconUrl = mcp.iconUrl();
+        if (iconUrl != null && iconUrl.startsWith("kestra://")) {
+            String tenant = mcp.tenantId() != null ? mcp.tenantId() : "main";
+            iconUrl = "/api/v1/" + tenant + "/mcp/" + mcp.id() + "/icon";
+        }
         return new ApiMcp(
             mcp.id(),
             mcp.namespace(),
@@ -69,7 +80,8 @@ public record ApiMcp(
             mcp.serverType(),
             mcp.authType(),
             mcp.enabled(),
-            mcp.iconUrl(),
+            iconUrl,
+            mcp.iconTheme(),
             mcp.isDefault(),
             mcp.created(),
             mcp.updated()

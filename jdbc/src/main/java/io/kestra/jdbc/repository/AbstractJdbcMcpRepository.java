@@ -74,12 +74,12 @@ public abstract class AbstractJdbcMcpRepository extends AbstractJdbcCrudReposito
         if (previousMcp == null) {
             toSave = new Mcp(mcp.tenantId(), mcp.id(), mcp.namespace(),
                 mcp.name(), mcp.description(), mcp.systemPrompt(), mcp.serverType(), mcp.authType(),
-                mcp.enabled(), mcp.iconUrl(), mcp.isDefault(), mcp.deleted(),
+                mcp.enabled(), mcp.iconUrl(), mcp.iconTheme(), mcp.isDefault(), mcp.deleted(),
                 Instant.now(), Instant.now());
         } else {
             toSave = new Mcp(mcp.tenantId(), mcp.id(), mcp.namespace(),
                 mcp.name(), mcp.description(), mcp.systemPrompt(), mcp.serverType(), mcp.authType(),
-                mcp.enabled(), mcp.iconUrl(), mcp.isDefault(), mcp.deleted(),
+                mcp.enabled(), mcp.iconUrl(), mcp.iconTheme(), mcp.isDefault(), mcp.deleted(),
                 previousMcp.created(), Instant.now());
         }
 
