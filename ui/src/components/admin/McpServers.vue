@@ -41,10 +41,6 @@
                                 <Web v-else class="mcp-card__type-icon" />
                             </el-tooltip>
                             <span class="mcp-card__auth-badge">{{ server.authType.replace("_", " ") }}</span>
-                            <span
-                                v-if="server.authType !== 'BASIC'"
-                                class="mcp-card__ee-badge"
-                            >EE</span>
                         </div>
                     </div>
                     <el-switch
@@ -89,12 +85,9 @@
         </div>
 
         <!-- Create / Edit Modal -->
-        <el-dialog
+        <Modal
             v-model="showModal"
             :title="editingServer ? t('mcp.server') : t('mcp.create')"
-            width="560px"
-            destroyOnClose
-            appendToBody
         >
             <el-form
                 ref="formRef"
@@ -163,14 +156,14 @@
                             v-for="opt in AUTH_OPTIONS"
                             :key="opt.value"
                             class="mcp-modal__auth-option"
-                            :class="{'mcp-modal__auth-option--selected': form.authType === opt.value}"
+                            :class="{
+                                'mcp-modal__auth-option--selected': form.authType === opt.value,
+                                'mcp-modal__auth-option--disabled': opt.ee && isOss,
+                            }"
                         >
-                            <input type="radio" :value="opt.value" v-model="form.authType" class="me-2">
+                            <input type="radio" :value="opt.value" v-model="form.authType" class="me-2" :disabled="opt.ee && isOss">
                             <span class="mcp-modal__auth-name">{{ t(opt.labelKey) }}</span>
-                            <span
-                                v-if="opt.ee"
-                                class="mcp-card__ee-badge ms-2"
-                            >EE</span>
+                            <EeBadge v-if="opt.ee && isOss" class="ms-2" />
                             <span class="mcp-modal__auth-hint ms-auto">{{ t(opt.hintKey) }}</span>
                         </label>
                     </div>
@@ -185,15 +178,13 @@
                     {{ editingServer ? t("mcp.save") : t("mcp.create") }}
                 </el-button>
             </template>
-        </el-dialog>
+        </Modal>
 
         <!-- Connect Modal -->
-        <el-dialog
+        <Modal
             v-model="showConnectModal"
             :title="connectingServer ? t('mcp.connect_modal.title', {name: connectingServer.name}) : ''"
             width="640px"
-            destroyOnClose
-            appendToBody
         >
             <div v-if="connectingServer" class="mcp-connect">
                 <!-- Server URL -->
@@ -294,7 +285,7 @@
                     {{ t("mcp.connect_modal.done") }}
                 </el-button>
             </template>
-        </el-dialog>
+        </Modal>
     </section>
 </template>
 
@@ -302,8 +293,11 @@
     import {computed, onMounted, ref} from "vue";
     import {useI18n} from "vue-i18n";
     import type {FormInstance} from "element-plus";
+    import {useMiscStore} from "override/stores/misc";
     import TopNavBar from "../layout/TopNavBar.vue";
     import NoData from "../layout/NoData.vue";
+    import Modal from "../Modal.vue";
+    import EeBadge from "../EeBadge.vue";
     import useRouteContext from "../../composables/useRouteContext";
     import {useMcpStore, type McpServer} from "../../stores/mcp";
     import {baseUrl} from "override/utils/route";
@@ -322,6 +316,7 @@
     useRouteContext(routeInfo);
 
     const mcpStore = useMcpStore();
+    const isOss = computed(() => useMiscStore().configs?.edition === "OSS");
 
     interface McpForm {
         name: string;
@@ -561,18 +556,6 @@
       padding: 1px 5px;
     }
 
-    &__ee-badge {
-      font-size: 9px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: #b45309;
-      background: #fffbeb;
-      border: 1px solid #d97706;
-      border-radius: 3px;
-      padding: 1px 4px;
-    }
-
     &__toggle {
       --el-switch-on-color: #{$base-purple-400};
     }
@@ -646,12 +629,15 @@
 
     &__type-buttons {
       display: flex;
+      width: 100%;
       gap: 0.5rem;
     }
 
     &__type-btn {
       display: inline-flex;
+      flex: 1;
       align-items: center;
+      justify-content: center;
       padding: 0.5rem 1rem;
       border: 1px solid var(--ks-border-primary);
       border-radius: 6px;
@@ -692,7 +678,12 @@
         background: rgba($base-purple-400, 0.04);
       }
 
-      &:hover:not(.mcp-modal__auth-option--selected) {
+      &--disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      &:hover:not(.mcp-modal__auth-option--selected):not(.mcp-modal__auth-option--disabled) {
         border-color: var(--ks-border-secondary);
       }
     }

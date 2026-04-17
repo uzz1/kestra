@@ -38,7 +38,7 @@ import LockOutline from "vue-material-design-icons/LockOutline.vue";
 import LightningBolt from "vue-material-design-icons/LightningBolt.vue";
 import Battery40 from "vue-material-design-icons/Battery40.vue";
 import ShieldAccount from "vue-material-design-icons/ShieldAccount.vue";
-import ConsoleLine from "vue-material-design-icons/ConsoleLine.vue";
+import McpIcon from "../../components/McpIcon.vue";
 
 export type MenuItem = {
     id?: string; // Generated at the end of menu computation
@@ -341,7 +341,7 @@ export function useLeftMenu() {
                             name: "admin/mcp-servers",
                         },
                         icon: {
-                            element: ConsoleLine,
+                            element: McpIcon,
                         },
                     },
                     {
