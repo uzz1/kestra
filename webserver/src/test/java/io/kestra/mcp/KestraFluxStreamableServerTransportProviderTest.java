@@ -8,6 +8,7 @@ import io.kestra.core.queues.QueueSubscriber;
 import io.kestra.core.mcp.repositories.McpSessionRepositoryInterface;
 import io.kestra.core.server.ServerInstance;
 import io.micronaut.http.*;
+import io.modelcontextprotocol.json.TypeRef;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper;
 import io.modelcontextprotocol.spec.HttpHeaders;
@@ -70,7 +71,7 @@ class KestraFluxStreamableServerTransportProviderTest {
     @Test
     void givenServerIsShuttingDown_whenNewRequestComes_thenRejectRequest() {
         // Given
-        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository, null);
         provider.closeGracefully().block();
         KestraMcpTransportContext context = buildTransportContext();
         HttpRequest<String> request = HttpRequest.POST("/mcp", toJson(INITIALIZE_REQUEST))
@@ -87,7 +88,7 @@ class KestraFluxStreamableServerTransportProviderTest {
     @Test
     void givenThing_whenAction_thenResult() {
         // Given — an unsupported HTTP method (PUT) with otherwise valid headers
-        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository, null);
         KestraMcpTransportContext context = buildTransportContext();
         MutableHttpRequest<String> request = HttpRequest.<String>create(HttpMethod.PUT, "/mcp")
             .accept(MediaType.TEXT_EVENT_STREAM_TYPE, MediaType.APPLICATION_JSON_TYPE);
@@ -103,7 +104,7 @@ class KestraFluxStreamableServerTransportProviderTest {
     @Test
     void givenARequestWithInvalidResponseType_whenRequestReceived_thenRejectRequest() {
         // Given — Accept header contains only application/json, missing the required text/event-stream
-        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository, null);
         KestraMcpTransportContext context = buildTransportContext();
         HttpRequest<String> request = HttpRequest.POST("/mcp", toJson(INITIALIZE_REQUEST))
             .accept(MediaType.APPLICATION_JSON_TYPE);
@@ -119,7 +120,7 @@ class KestraFluxStreamableServerTransportProviderTest {
     @Test
     void givenPostRequestWithEmptyBody_whenRequestReceived_thenRejectRequest() {
         // Given — POST with no body at all
-        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository, null);
         KestraMcpTransportContext context = buildTransportContext();
         MutableHttpRequest<String> request = HttpRequest.<String>create(HttpMethod.POST, "/mcp")
             .accept(MediaType.TEXT_EVENT_STREAM_TYPE, MediaType.APPLICATION_JSON_TYPE);
@@ -135,7 +136,7 @@ class KestraFluxStreamableServerTransportProviderTest {
     @Test
     void givenPostRequestWithInvalidBody_whenRequestReceived_thenRejectRequest() {
         // Given — POST with a body that is not valid JSON-RPC
-        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository, null);
         KestraMcpTransportContext context = buildTransportContext();
         HttpRequest<String> request = HttpRequest.POST("/mcp", "{{not valid json}}")
             .accept(MediaType.TEXT_EVENT_STREAM_TYPE, MediaType.APPLICATION_JSON_TYPE);
@@ -151,7 +152,7 @@ class KestraFluxStreamableServerTransportProviderTest {
     @Test
     void givenInitializeRequest_whenRequestReceived_thenSessionIdsReturned() {
         // Given
-        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository, null);
         provider.setSessionFactory(buildSessionFactory());
         KestraMcpTransportContext context = buildTransportContext();
         HttpRequest<String> request = HttpRequest.POST("/mcp", toJson(INITIALIZE_REQUEST))
@@ -168,9 +169,66 @@ class KestraFluxStreamableServerTransportProviderTest {
     }
 
     @Test
+    void givenIconMeta_whenInitializeRequestReceived_thenMetaIncludedInResponse() throws IOException {
+        // Given
+        Map<String, Object> iconMeta = Map.of("iconUrl", "/api/v1/main/mcp/my-server/icon", "iconTheme", "LIGHT");
+        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(
+            new McpErrorResponseMapper(), sessionProxyRepository, iconMeta);
+        provider.setSessionFactory(buildSessionFactory());
+        KestraMcpTransportContext context = buildTransportContext();
+        HttpRequest<String> request = HttpRequest.POST("/mcp", toJson(INITIALIZE_REQUEST))
+            .accept(MediaType.TEXT_EVENT_STREAM_TYPE, MediaType.APPLICATION_JSON_TYPE);
+
+        // When
+        HttpResponse<?> response = provider.handleRequest(request, context).block();
+
+        // Then
+        assertThat(response).isNotNull();
+        assertThat(response.getStatus().getCode()).isEqualTo(HttpStatus.OK.getCode());
+        String body = JSON_MAPPER.writeValueAsString(response.getBody().orElseThrow());
+        McpSchema.JSONRPCResponse jsonRpcResponse = JSON_MAPPER.convertValue(
+            JSON_MAPPER.readValue(body, Object.class),
+            new TypeRef<McpSchema.JSONRPCResponse>() {}
+        );
+        McpSchema.InitializeResult result = JSON_MAPPER.convertValue(
+            jsonRpcResponse.result(), new TypeRef<McpSchema.InitializeResult>() {}
+        );
+        assertThat(result.meta()).isNotNull();
+        assertThat(result.meta()).containsEntry("iconUrl", "/api/v1/main/mcp/my-server/icon");
+        assertThat(result.meta()).containsEntry("iconTheme", "LIGHT");
+    }
+
+    @Test
+    void givenNoIconMeta_whenInitializeRequestReceived_thenMetaIsAbsentFromResponse() throws IOException {
+        // Given
+        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(
+            new McpErrorResponseMapper(), sessionProxyRepository, null);
+        provider.setSessionFactory(buildSessionFactory());
+        KestraMcpTransportContext context = buildTransportContext();
+        HttpRequest<String> request = HttpRequest.POST("/mcp", toJson(INITIALIZE_REQUEST))
+            .accept(MediaType.TEXT_EVENT_STREAM_TYPE, MediaType.APPLICATION_JSON_TYPE);
+
+        // When
+        HttpResponse<?> response = provider.handleRequest(request, context).block();
+
+        // Then
+        assertThat(response).isNotNull();
+        assertThat(response.getStatus().getCode()).isEqualTo(HttpStatus.OK.getCode());
+        String body = JSON_MAPPER.writeValueAsString(response.getBody().orElseThrow());
+        McpSchema.JSONRPCResponse jsonRpcResponse = JSON_MAPPER.convertValue(
+            JSON_MAPPER.readValue(body, Object.class),
+            new TypeRef<McpSchema.JSONRPCResponse>() {}
+        );
+        McpSchema.InitializeResult result = JSON_MAPPER.convertValue(
+            jsonRpcResponse.result(), new TypeRef<McpSchema.InitializeResult>() {}
+        );
+        assertThat(result.meta()).isNull();
+    }
+
+    @Test
     void givenNotificationRequest_whenRequestReceived_thenRequestIsAccepted() {
         // Given — a session established via initialize, then a notification posted with the session ID
-        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository, null);
         provider.setSessionFactory(buildSessionFactory());
         KestraMcpTransportContext context = buildTransportContext();
         HttpRequest<String> initRequest = HttpRequest.POST("/mcp", toJson(INITIALIZE_REQUEST))
@@ -202,7 +260,7 @@ class KestraFluxStreamableServerTransportProviderTest {
         ));
 
         KestraFluxStreamableServerTransportProvider provider =
-            new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+            new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository, null);
 
         // When
         HttpRequest<String> notifRequest = HttpRequest.POST("/mcp", toJson(NOTIFICATION_REQUEST))
@@ -225,7 +283,7 @@ class KestraFluxStreamableServerTransportProviderTest {
         ));
 
         KestraFluxStreamableServerTransportProvider provider =
-            new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+            new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository, null);
         provider.setSessionFactory(buildSessionFactory());
 
         // When — a tools/list request arrives for that cross-server session
@@ -243,7 +301,7 @@ class KestraFluxStreamableServerTransportProviderTest {
     void givenSessionIsOnSeparateInstance_whenNotifyClientsIsCalled_thenNotificationSentViaQueue() throws InterruptedException {
         // Given — a local session to provide (tenantId, namespace, serverId) context to the provider
         KestraFluxStreamableServerTransportProvider provider =
-            new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+            new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository, null);
         provider.setSessionFactory(buildSessionFactory());
         KestraMcpTransportContext localContext = buildTransportContext();
         HttpRequest<String> initRequest = HttpRequest.POST("/mcp", toJson(INITIALIZE_REQUEST))
@@ -304,7 +362,7 @@ class KestraFluxStreamableServerTransportProviderTest {
         });
 
         KestraFluxStreamableServerTransportProvider provider =
-            new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+            new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository, null);
 
         // When — DELETE arrives on this server for a session owned by another server
         HttpRequest<String> deleteRequest = HttpRequest.<String>create(HttpMethod.DELETE, "/mcp")
@@ -353,7 +411,7 @@ class KestraFluxStreamableServerTransportProviderTest {
         });
 
         KestraFluxStreamableServerTransportProvider provider =
-            new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+            new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository, null);
         provider.setSessionFactory(buildSessionFactory());
 
         // When — GET arrives on this server for a session owned by another server

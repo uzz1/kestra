@@ -1,7 +1,6 @@
 package io.kestra.mcp;
 
 import io.kestra.core.mcp.repositories.McpRepositoryInterface;
-import io.micronaut.http.HttpRequest;
 import io.modelcontextprotocol.server.McpServer;
 import io.modelcontextprotocol.spec.McpSchema;
 import jakarta.inject.Inject;
@@ -30,14 +29,39 @@ public class McpServerHandlerTransport {
         KestraMcpTransportContext kestraMcpTransportContext
     ) {
         return handlers.computeIfAbsent(HandlerKey.from(kestraMcpTransportContext), handlerKey -> {
+            Map<String, Object> iconMeta = buildIconMeta(handlerKey);
             KestraFluxStreamableServerTransportProvider transportProvider = new KestraFluxStreamableServerTransportProvider(
                 mcpErrorResponseMapper,
-                sessionProxyRepository
+                sessionProxyRepository,
+                iconMeta
             );
 
             buildServer(handlerKey, transportProvider);
             return transportProvider;
         });
+    }
+
+    private Map<String, Object> buildIconMeta(HandlerKey handlerKey) {
+        return mcpRepository.findByName(handlerKey.tenantId(), handlerKey.serverId())
+            .map(mcp -> {
+                String iconUrl = mcp.iconUrl();
+                if (iconUrl != null && iconUrl.startsWith("kestra://")) {
+                    String tenant = mcp.tenantId() != null ? mcp.tenantId() : "main";
+                    iconUrl = "/api/v1/" + tenant + "/mcp/" + mcp.id() + "/icon";
+                }
+                if (iconUrl == null && mcp.iconTheme() == null) {
+                    return null;
+                }
+                Map<String, Object> meta = new java.util.HashMap<>();
+                if (iconUrl != null) {
+                    meta.put("iconUrl", iconUrl);
+                }
+                if (mcp.iconTheme() != null) {
+                    meta.put("iconTheme", mcp.iconTheme().name());
+                }
+                return meta;
+            })
+            .orElse(null);
     }
 
     private void buildServer(

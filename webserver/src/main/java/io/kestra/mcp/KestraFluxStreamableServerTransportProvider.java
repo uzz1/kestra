@@ -24,6 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public class KestraFluxStreamableServerTransportProvider implements McpStreamableServerTransportProvider {
@@ -44,6 +45,8 @@ public class KestraFluxStreamableServerTransportProvider implements McpStreamabl
 
     private final McpErrorResponseMapper mcpErrorResponseMapper;
 
+    private final Map<String, Object> iconMeta;
+
     private final KeepAliveScheduler keepAliveScheduler = KeepAliveScheduler
         .builder(() -> (isClosing.get()) ? Flux.empty() : Flux.fromIterable(this.sessionProxyRepository.listMcpStreamableServerSession()))
         .initialDelay(KEEP_ALIVE_INTERVAL)
@@ -52,9 +55,10 @@ public class KestraFluxStreamableServerTransportProvider implements McpStreamabl
 
 
 
-    public KestraFluxStreamableServerTransportProvider(McpErrorResponseMapper mcpErrorResponseMapper, SessionProxyRepository sessionProxyRepository) {
+    public KestraFluxStreamableServerTransportProvider(McpErrorResponseMapper mcpErrorResponseMapper, SessionProxyRepository sessionProxyRepository, Map<String, Object> iconMeta) {
         this.mcpErrorResponseMapper = mcpErrorResponseMapper;
         this.sessionProxyRepository = sessionProxyRepository;
+        this.iconMeta = iconMeta;
         this.keepAliveScheduler.start();
     }
 
@@ -207,12 +211,23 @@ public class KestraFluxStreamableServerTransportProvider implements McpStreamabl
             McpStreamableServerSession.McpStreamableServerSessionInit init = this.sessionFactory
                 .startSession(initializeRequest);
             sessionProxyRepository.addProxyForMcpStreamableServerSession(transportContext, init.session());
-            return init.initResult().map(initializeResult -> new McpSchema.JSONRPCResponse(
-                    McpSchema.JSONRPC_VERSION,
-                    jsonrpcRequest.id(),
-                    initializeResult,
-                    null
-                )
+            return init.initResult().map(initializeResult -> {
+                    if (iconMeta != null) {
+                        initializeResult = new McpSchema.InitializeResult(
+                            initializeResult.protocolVersion(),
+                            initializeResult.capabilities(),
+                            initializeResult.serverInfo(),
+                            initializeResult.instructions(),
+                            iconMeta
+                        );
+                    }
+                    return new McpSchema.JSONRPCResponse(
+                        McpSchema.JSONRPC_VERSION,
+                        jsonrpcRequest.id(),
+                        initializeResult,
+                        null
+                    );
+                }
             ).map(response -> HttpResponse.ok()
                 .header(io.modelcontextprotocol.spec.HttpHeaders.MCP_SESSION_ID, transportContext.getSessionId())
                 .contentType(MediaType.APPLICATION_JSON)
