@@ -97,8 +97,7 @@ public record Mcp(
      */
     public enum AuthType {
         BASIC,
-        API_TOKEN,
-        OAUTH2;
+        API_TOKEN;
 
         @JsonCreator
         public static AuthType fromString(final String value) {

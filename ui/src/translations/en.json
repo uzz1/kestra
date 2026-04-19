@@ -2213,10 +2213,8 @@
         "public": "Public",
         "basic_auth": "Basic Auth",
         "api_token": "API Token",
-        "oauth2": "OAuth2",
         "username_password": "Username & password",
         "bearer_token": "Bearer token authentication",
-        "oauth2_flow": "OAuth 2.0 flow",
         "delete_confirm": "Are you sure you want to delete this MCP server?",
         "no_servers": "No MCP servers found. Create your first server to expose MCP Tool triggers to external AI agents.",
         "connect_modal": {
@@ -2229,9 +2227,9 @@
             "claude_code": "Claude Code",
             "claude_code_hint": "Run the following command in your terminal:",
             "cursor": "Cursor",
-            "cursor_hint": "Open Cursor Settings → MCP → click 'Add new MCP server' and paste the server URL. Or add to .cursor/mcp.json in your project root.",
+            "cursor_hint": "Add the following to ~/.cursor/mcp.json:",
             "codex": "Codex (OpenAI)",
-            "codex_hint": "Add to your Codex configuration:",
+            "codex_hint": "Add the following to your codex.json MCP configuration:",
             "done": "Done"
         },
         "icon": "Icon",

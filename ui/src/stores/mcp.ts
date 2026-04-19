@@ -11,7 +11,7 @@ export interface McpServer {
     description?: string;
     systemPrompt?: string;
     serverType: "PRIVATE" | "PUBLIC";
-    authType: "BASIC" | "API_TOKEN" | "OAUTH2";
+    authType: "BASIC" | "API_TOKEN";
     enabled: boolean;
     iconUrl?: string;
     iconTheme?: McpIconTheme;
@@ -24,7 +24,7 @@ export interface McpServerPayload {
     description?: string;
     systemPrompt?: string;
     serverType: "PRIVATE" | "PUBLIC";
-    authType: "BASIC" | "API_TOKEN" | "OAUTH2";
+    authType: "BASIC" | "API_TOKEN";
     enabled: boolean;
     iconTheme?: McpIconTheme;
 }

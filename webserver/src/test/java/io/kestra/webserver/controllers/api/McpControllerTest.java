@@ -405,7 +405,7 @@ class McpControllerTest {
         ApiMcp mcp = buildMcp(IdUtils.create());
         ApiMcp created = client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcp.class);
         ApiMcp update = new ApiMcp(null, created.namespace(), created.name(), created.description(),
-            null, null, Mcp.AuthType.OAUTH2, true, null, null, false, null, null);
+            null, null, Mcp.AuthType.API_TOKEN, true, null, null, false, null, null);
 
         // When / Then
         HttpClientResponseException e = Assertions.assertThrows(

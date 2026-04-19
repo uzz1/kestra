@@ -248,7 +248,7 @@ public class McpController {
     }
 
     private void requireEnvCompatibleAuthType(Mcp.AuthType authType) {
-        if (editionProvider.get() == EditionProvider.Edition.OSS && authType != null && authType != Mcp.AuthType.BASIC) {
+        if (editionProvider.get() == EditionProvider.Edition.OSS && authType == Mcp.AuthType.API_TOKEN) {
             throw new HttpStatusException(HttpStatus.FORBIDDEN, "Auth type '" + authType + "' requires Enterprise Edition");
         }
     }

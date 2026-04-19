@@ -282,7 +282,7 @@
                         {{ t("mcp.connect_modal.claude_code_hint") }}
                     </p>
                     <div class="mcp-connect__code-block">
-                        <code>{{ claudeCodeCommand }}</code>
+                        <pre class="mcp-connect__pre">{{ claudeCodeCommand }}</pre>
                         <el-button size="small" class="mcp-connect__copy-btn" @click="copyToClipboard(claudeCodeCommand, 'code')">
                             <Check v-if="copiedKey === 'code'" class="text-success" />
                             <ContentCopy v-else />
@@ -300,8 +300,8 @@
                         {{ t("mcp.connect_modal.cursor_hint") }}
                     </p>
                     <div class="mcp-connect__code-block">
-                        <code>{{ sseUrl(connectingServer) }}</code>
-                        <el-button size="small" class="mcp-connect__copy-btn" @click="copyToClipboard(sseUrl(connectingServer), 'cursor')">
+                        <pre class="mcp-connect__pre">{{ cursorConfig }}</pre>
+                        <el-button size="small" class="mcp-connect__copy-btn" @click="copyToClipboard(cursorConfig, 'cursor')">
                             <Check v-if="copiedKey === 'cursor'" class="text-success" />
                             <ContentCopy v-else />
                         </el-button>
@@ -318,8 +318,8 @@
                         {{ t("mcp.connect_modal.codex_hint") }}
                     </p>
                     <div class="mcp-connect__code-block">
-                        <code>{{ sseUrl(connectingServer) }}</code>
-                        <el-button size="small" class="mcp-connect__copy-btn" @click="copyToClipboard(sseUrl(connectingServer), 'codex')">
+                        <pre class="mcp-connect__pre">{{ codexConfig }}</pre>
+                        <el-button size="small" class="mcp-connect__copy-btn" @click="copyToClipboard(codexConfig, 'codex')">
                             <Check v-if="copiedKey === 'codex'" class="text-success" />
                             <ContentCopy v-else />
                         </el-button>
@@ -370,7 +370,7 @@
         description: string;
         systemPrompt: string;
         serverType: "PRIVATE" | "PUBLIC";
-        authType: "BASIC" | "API_TOKEN" | "OAUTH2";
+        authType: "BASIC" | "API_TOKEN";
         iconFile: File | null;
         removeIcon: boolean;
         iconTheme: McpIconTheme | null;
@@ -379,7 +379,6 @@
     const AUTH_OPTIONS = [
         {value: "BASIC" as const, labelKey: "mcp.basic_auth", hintKey: "mcp.username_password", ee: false},
         {value: "API_TOKEN" as const, labelKey: "mcp.api_token", hintKey: "mcp.bearer_token", ee: true},
-        {value: "OAUTH2" as const, labelKey: "mcp.oauth2", hintKey: "mcp.oauth2_flow", ee: true},
     ];
 
     const DEFAULT_NAMESPACE = "_system";
@@ -448,28 +447,65 @@
         }
     };
 
-    const sseUrl = (server: McpServer): string =>
-        `${baseUrl}/api/v1/main/mcp/${server.id}/sse`;
+    const sseUrl = (server: McpServer): string => {
+        const base = baseUrl.startsWith("http") ? baseUrl : `${window.location.origin}${baseUrl}`;
+        return `${base}/api/v1/main/mcp/${server.id}/sse`;
+    };
+
+    const authorizationHeader = (server: McpServer): string | null => {
+        if (server.serverType === "PUBLIC") return null;
+        if (server.authType === "BASIC") return "Basic <base64(username:password)>";
+        if (server.authType === "API_TOKEN") return "Bearer <your-api-token>";
+        return null;
+    };
 
     const claudeDesktopConfig = computed(() => {
         if (!connectingServer.value) return "";
-        return JSON.stringify(
-            {
-                mcpServers: {
-                    [connectingServer.value.name]: {
-                        command: "npx",
-                        args: ["-y", "@anthropic/mcp-client", sseUrl(connectingServer.value)],
-                    },
-                },
-            },
-            null,
-            2
-        );
+        const server = connectingServer.value;
+        const entry: Record<string, unknown> = {
+            type: "streamable-http",
+            url: sseUrl(server),
+        };
+        const authHeader = authorizationHeader(server);
+        if (authHeader) {
+            entry.headers = {Authorization: authHeader};
+        }
+        return JSON.stringify({mcpServers: {[server.name]: entry}}, null, 2);
     });
 
     const claudeCodeCommand = computed(() => {
         if (!connectingServer.value) return "";
-        return `claude mcp add ${connectingServer.value.name} ${sseUrl(connectingServer.value)}`;
+        const server = connectingServer.value;
+        const authHeader = authorizationHeader(server);
+        const lines = ["claude mcp add \\", "  --transport http \\"];
+        if (authHeader) {
+            lines.push(`  --header "Authorization: ${authHeader}" \\`);
+        }
+        lines.push(`  ${server.name} \\`);
+        lines.push(`  ${sseUrl(server)}`);
+        return lines.join("\n");
+    });
+
+    const cursorConfig = computed(() => {
+        if (!connectingServer.value) return "";
+        const server = connectingServer.value;
+        const entry: Record<string, unknown> = {url: sseUrl(server)};
+        const authHeader = authorizationHeader(server);
+        if (authHeader) {
+            entry.headers = {Authorization: authHeader};
+        }
+        return JSON.stringify({mcpServers: {[server.name]: entry}}, null, 2);
+    });
+
+    const codexConfig = computed(() => {
+        if (!connectingServer.value) return "";
+        const server = connectingServer.value;
+        const entry: Record<string, unknown> = {url: sseUrl(server)};
+        const authHeader = authorizationHeader(server);
+        if (authHeader) {
+            entry.headers = {Authorization: authHeader};
+        }
+        return JSON.stringify({mcpServers: {[server.name]: entry}}, null, 2);
     });
 
     const resetForm = (): void => {
