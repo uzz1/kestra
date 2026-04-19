@@ -33,41 +33,37 @@ public class McpToolController {
     @Inject
     McpRepositoryInterface mcpRepository;
 
-    @Get("/{namespace}/{server}")
+    @Get("/{id}/sse")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces({MediaType.TEXT_EVENT_STREAM})
     public Mono<? extends HttpResponse<?>> handleGetRequest(
         @NotNull String tenant,
-        @NotNull String namespace,
-        @NotNull String server,
+        @NotNull String id,
         HttpRequest<String> request) {
-        return handleRequest(tenant, namespace, server, request);
+        return handleRequest(tenant, id, request);
     }
 
-
-    @Delete("/{namespace}/{server}")
+    @Delete("/{id}/sse")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces({MediaType.TEXT_EVENT_STREAM, MediaType.APPLICATION_JSON})
     public Mono<? extends HttpResponse<?>> handleDeleteRequest(
         @NotNull String tenant,
-        @NotNull String namespace,
-        @PathVariable String server,
+        @PathVariable String id,
         HttpRequest<String> request) {
-        return handleRequest(tenant, namespace, server, request);
+        return handleRequest(tenant, id, request);
     }
 
-    @Post("/{namespace}/{server}")
+    @Post("/{id}/sse")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces({MediaType.TEXT_EVENT_STREAM, MediaType.APPLICATION_JSON})
     public Mono<? extends HttpResponse<?>> handleRequest(
         @NotNull String tenant,
-        @NotNull String namespace,
-        @PathVariable String server,
+        @PathVariable String id,
         HttpRequest<String> request) {
 
         String tenantId = tenantService.resolveTenant();
 
-        Optional<Mcp> mcpServer = mcpRepository.findByName(tenantId, server);
+        Optional<Mcp> mcpServer = mcpRepository.get(tenantId, id);
         if (mcpServer.isEmpty()) {
             return Mono.just(HttpResponse.notFound());
         }
@@ -76,7 +72,7 @@ public class McpToolController {
         }
 
         var transportContext = sessionFactory.build(
-            tenantId, namespace, server, request.getHeaders().get(HttpHeaders.MCP_SESSION_ID)
+            tenantId, mcpServer.get().namespace(), id, request.getHeaders().get(HttpHeaders.MCP_SESSION_ID)
         );
 
         return handlerRegistry.getServerHandler(transportContext).handleRequest(request, transportContext);

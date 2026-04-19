@@ -42,7 +42,7 @@ public class McpServerHandlerTransport {
     }
 
     private Map<String, Object> buildIconMeta(HandlerKey handlerKey) {
-        return mcpRepository.findByName(handlerKey.tenantId(), handlerKey.serverId())
+        return mcpRepository.get(handlerKey.tenantId(), handlerKey.serverId())
             .map(mcp -> {
                 String iconUrl = mcp.iconUrl();
                 if (iconUrl != null && iconUrl.startsWith("kestra://")) {
@@ -75,7 +75,7 @@ public class McpServerHandlerTransport {
                     .build()
             );
 
-        mcpRepository.findByName(handlerKey.tenantId(), handlerKey.serverId())
+        mcpRepository.get(handlerKey.tenantId(), handlerKey.serverId())
             .ifPresent(mcp -> {
                 mcpServerSpec.serverInfo(mcp.name(), "1.0.0");
                 if (mcp.systemPrompt() != null) {

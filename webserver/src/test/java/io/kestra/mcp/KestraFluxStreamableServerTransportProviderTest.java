@@ -171,7 +171,7 @@ class KestraFluxStreamableServerTransportProviderTest {
     @Test
     void givenIconMeta_whenInitializeRequestReceived_thenMetaIncludedInResponse() throws IOException {
         // Given
-        Map<String, Object> iconMeta = Map.of("iconUrl", "/api/v1/main/mcp/my-server/icon", "iconTheme", "LIGHT");
+        Map<String, Object> iconMeta = Map.of("iconUrl", "/api/v1/test-tenant/mcp/default/icon", "iconTheme", "LIGHT");
         KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(
             new McpErrorResponseMapper(), sessionProxyRepository, iconMeta);
         provider.setSessionFactory(buildSessionFactory());
@@ -194,7 +194,7 @@ class KestraFluxStreamableServerTransportProviderTest {
             jsonRpcResponse.result(), new TypeRef<McpSchema.InitializeResult>() {}
         );
         assertThat(result.meta()).isNotNull();
-        assertThat(result.meta()).containsEntry("iconUrl", "/api/v1/main/mcp/my-server/icon");
+        assertThat(result.meta()).containsEntry("iconUrl", "/api/v1/test-tenant/mcp/default/icon");
         assertThat(result.meta()).containsEntry("iconTheme", "LIGHT");
     }
 

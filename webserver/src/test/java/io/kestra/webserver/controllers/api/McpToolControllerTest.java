@@ -311,14 +311,14 @@ class McpToolControllerTest {
     private String saveServer(boolean enabled, String systemPrompt) {
         String serverName = "server-" + IdUtils.create();
         Mcp server = new Mcp(TenantService.MAIN_TENANT, null, TEST_NAMESPACE, serverName,
-            "A test MCP server", systemPrompt, null, null, enabled, null, false, false, null, null);
+            "A test MCP server", systemPrompt, null, null, enabled, null, null, false, false, null, null);
         mcpRepository.save(null, server);
         return serverName;
     }
 
     /** Full URL for the MCP Streamable HTTP transport endpoint. */
     private String serverUrl(String serverName) {
-        return MCP_TOOL_PATH + "/" + TEST_NAMESPACE + "/" + serverName;
+        return MCP_TOOL_PATH + "/" + serverName + "/sse";
     }
 
     /**
