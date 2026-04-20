@@ -405,7 +405,7 @@ class KestraFluxStreamableServerTransportProviderTest {
                 new McpSchema.Implementation("test-server", "1.0.0"),
                 null
             );
-            McpStreamableServerSession session = new KestraMcpStreamableServerSessionWrapper(
+            McpStreamableServerSession session = new McpStreamableServerSession(
                 UUID.randomUUID().toString(),
                 initRequest.capabilities(),
                 initRequest.clientInfo(),
