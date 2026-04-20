@@ -34,7 +34,6 @@ public abstract class AbstractMcpSessionRepositoryTest {
         // Then
         assertThat(saved.sessionId()).isEqualTo(session.sessionId());
         assertThat(saved.serverId()).isEqualTo(session.serverId());
-        assertThat(saved.namespace()).isEqualTo(session.namespace());
         assertThat(saved.sseNode()).isEqualTo(session.sseNode());
         assertThat(saved.tenantId()).isEqualTo(tenant);
     }
@@ -47,7 +46,7 @@ public abstract class AbstractMcpSessionRepositoryTest {
 
         // When
         Optional<McpSession> found = mcpSessionRepository.find(
-            tenant, saved.namespace(), saved.serverId(), saved.sessionId()
+            tenant, saved.serverId(), saved.sessionId()
         );
 
         // Then
@@ -63,7 +62,7 @@ public abstract class AbstractMcpSessionRepositoryTest {
 
         // When
         Optional<McpSession> found = mcpSessionRepository.find(
-            tenant, "io.kestra.test", "server-id", IdUtils.create()
+            tenant, "server-id", IdUtils.create()
         );
 
         // Then
@@ -77,13 +76,13 @@ public abstract class AbstractMcpSessionRepositoryTest {
         String namespace = "io.kestra.test";
         String serverId = "server-" + IdUtils.create();
 
-        mcpSessionRepository.save(createSession(tenant, namespace, serverId, "node-1"));
-        mcpSessionRepository.save(createSession(tenant, namespace, serverId, "node-1"));
+        mcpSessionRepository.save(createSession(tenant, serverId, "node-1"));
+        mcpSessionRepository.save(createSession(tenant, serverId, "node-1"));
         // Different server — must not appear in results
-        mcpSessionRepository.save(createSession(tenant, namespace, "other-server", "node-2"));
+        mcpSessionRepository.save(createSession(tenant, "other-server", "node-2"));
 
         // When
-        List<McpSession> results = mcpSessionRepository.findByServerId(tenant, namespace, serverId);
+        List<McpSession> results = mcpSessionRepository.findByServerId(tenant, serverId);
 
         // Then
         assertThat(results).hasSize(2);
@@ -97,10 +96,10 @@ public abstract class AbstractMcpSessionRepositoryTest {
         String tenant2 = TestsUtils.randomTenant(this.getClass().getSimpleName());
         String targetNode = "node-" + IdUtils.create();
 
-        mcpSessionRepository.save(createSession(tenant1, "io.kestra.test", "srv-1", targetNode));
-        mcpSessionRepository.save(createSession(tenant2, "io.kestra.test", "srv-2", targetNode));
+        mcpSessionRepository.save(createSession(tenant1, "srv-1", targetNode));
+        mcpSessionRepository.save(createSession(tenant2,"srv-2", targetNode));
         // Different node — must not appear
-        mcpSessionRepository.save(createSession(tenant1, "io.kestra.test", "srv-3", "other-node"));
+        mcpSessionRepository.save(createSession(tenant1,"srv-3", "other-node"));
 
         // When
         List<McpSession> results = mcpSessionRepository.findBySseNode(targetNode);
@@ -122,7 +121,7 @@ public abstract class AbstractMcpSessionRepositoryTest {
         // Then
         assertThat(deleted).isPresent();
         assertThat(deleted.get().sessionId()).isEqualTo(saved.sessionId());
-        assertThat(mcpSessionRepository.find(tenant, saved.namespace(), saved.serverId(), saved.sessionId()))
+        assertThat(mcpSessionRepository.find(tenant, saved.serverId(), saved.sessionId()))
             .isEmpty();
     }
 
@@ -146,12 +145,12 @@ public abstract class AbstractMcpSessionRepositoryTest {
         String namespace = "io.kestra.test";
         String serverId = "server-" + IdUtils.create();
 
-        mcpSessionRepository.save(createSession(tenant1, namespace, serverId, "node-1"));
-        mcpSessionRepository.save(createSession(tenant2, namespace, serverId, "node-2"));
+        mcpSessionRepository.save(createSession(tenant1, serverId, "node-1"));
+        mcpSessionRepository.save(createSession(tenant2, serverId, "node-2"));
 
         // When / Then
-        assertThat(mcpSessionRepository.findByServerId(tenant1, namespace, serverId)).hasSize(1);
-        assertThat(mcpSessionRepository.findByServerId(tenant2, namespace, serverId)).hasSize(1);
+        assertThat(mcpSessionRepository.findByServerId(tenant1, serverId)).hasSize(1);
+        assertThat(mcpSessionRepository.findByServerId(tenant2, serverId)).hasSize(1);
     }
 
     @Test
@@ -160,7 +159,7 @@ public abstract class AbstractMcpSessionRepositoryTest {
         String tenant = TestsUtils.randomTenant(this.getClass().getSimpleName());
         McpSession original = mcpSessionRepository.save(createSession(tenant));
         McpSession updated = new McpSession(
-            original.tenantId(), original.namespace(), original.serverId(),
+            original.tenantId(), original.serverId(),
             original.sessionId(), "new-node", null
         );
 
@@ -169,17 +168,17 @@ public abstract class AbstractMcpSessionRepositoryTest {
 
         // Then
         Optional<McpSession> found = mcpSessionRepository.find(
-            tenant, original.namespace(), original.serverId(), original.sessionId()
+            tenant, original.serverId(), original.sessionId()
         );
         assertThat(found).isPresent();
         assertThat(found.get().sseNode()).isEqualTo("new-node");
     }
 
     private static McpSession createSession(String tenantId) {
-        return createSession(tenantId, "io.kestra.test", "server-" + IdUtils.create(), "node-1");
+        return createSession(tenantId, "server-" + IdUtils.create(), "node-1");
     }
 
-    private static McpSession createSession(String tenantId, String namespace, String serverId, String sseNode) {
-        return new McpSession(tenantId, namespace, serverId, IdUtils.create(), sseNode, null);
+    private static McpSession createSession(String tenantId, String serverId, String sseNode) {
+        return new McpSession(tenantId, serverId, IdUtils.create(), sseNode, null);
     }
 }

@@ -3,6 +3,7 @@ package io.kestra.mcp;
 import io.kestra.core.models.flows.Flow;
 import io.kestra.core.models.flows.GenericFlow;
 import io.kestra.core.models.flows.FlowWithSource;
+import io.kestra.core.models.namespaces.Namespace;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.triggers.AbstractTrigger;
 import io.kestra.core.repositories.FlowRepositoryInterface;
@@ -14,15 +15,17 @@ import io.kestra.plugin.core.trigger.Schedule;
 import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @KestraTest(environments = "h2")
 class McpToolServiceTest {
-    private static final String SERVER_ID = "default";
+    String SERVER_ID;
 
     private static final McpToolTrigger MCP_TRIGGER_ONE = McpToolTrigger.builder()
         .id("mcp-trigger-one")
@@ -58,11 +61,15 @@ class McpToolServiceTest {
     @Inject
     FlowRepositoryInterface flowRepository;
 
+    @BeforeEach
+    void beforeEach() {
+        SERVER_ID = UUID.randomUUID().toString();
+    }
+
     @Test
     void givenFlowWithMcpToolTrigger_whenListToolSpecsForServer_thenReturnToolSpecForFlow() {
         // Given
-        String namespace = uniqueNamespace();
-        FlowWithSource savedFlow = flowRepository.create(GenericFlow.of(buildFlow(namespace, List.of(MCP_TRIGGER_ONE))));
+        FlowWithSource savedFlow = flowRepository.create(GenericFlow.of(buildFlow(List.of(MCP_TRIGGER_ONE))));
 
         // When
         List<McpServerFeatures.AsyncToolSpecification> tools = mcpToolService.listToolSpecsForServer(null, SERVER_ID);
@@ -76,13 +83,12 @@ class McpToolServiceTest {
     @Test
     void givenFlowWithoutMcpToolTrigger_whenListToolSpecsForServer_thenNoToolSpecsReturned() {
         // Given
-        String namespace = uniqueNamespace();
         Schedule scheduleTrigger = Schedule.builder()
             .id("schedule")
             .type(Schedule.class.getName())
             .cron("0 0 * * *")
             .build();
-        FlowWithSource savedFlow = flowRepository.create(GenericFlow.of(buildFlow(namespace, List.of(scheduleTrigger))));
+        FlowWithSource savedFlow = flowRepository.create(GenericFlow.of(buildFlow(List.of(scheduleTrigger))));
 
         // When
         List<McpServerFeatures.AsyncToolSpecification> tools = mcpToolService.listToolSpecsForServer(null, SERVER_ID);
@@ -94,8 +100,7 @@ class McpToolServiceTest {
     @Test
     void givenFlowWithMultipleMcpToolTrigger_whenListToolSpecsForServer_thenToolSpecsReturnedForEachTrigger() {
         // Given
-        String namespace = uniqueNamespace();
-        FlowWithSource savedFlow = flowRepository.create(GenericFlow.of(buildFlow(namespace, List.of(MCP_TRIGGER_ONE, MCP_TRIGGER_TWO))));
+        flowRepository.create(GenericFlow.of(buildFlow(List.of(MCP_TRIGGER_ONE, MCP_TRIGGER_TWO))));
 
         // When
         List<McpServerFeatures.AsyncToolSpecification> tools = mcpToolService.listToolSpecsForServer(null, SERVER_ID);
@@ -110,8 +115,7 @@ class McpToolServiceTest {
     @Test
     void givenFlowWithToolTrigger_whenListToolSpecsForServerForSameTriggerMultipleTimes_thenCachedToolSpecsReturned() {
         // Given
-        String namespace = uniqueNamespace();
-        flowRepository.create(GenericFlow.of(buildFlow(namespace, List.of(MCP_TRIGGER_ONE))));
+        flowRepository.create(GenericFlow.of(buildFlow(List.of(MCP_TRIGGER_ONE))));
 
         // When
         List<McpServerFeatures.AsyncToolSpecification> firstCall = mcpToolService.listToolSpecsForServer(null, SERVER_ID);
@@ -126,9 +130,8 @@ class McpToolServiceTest {
     @Test
     void givenMultipleFlowsWithMcpToolTrigger_whenListToolSpecsForServer_thenToolSpecsReturnedForEachFlow() {
         // Given
-        String namespace = uniqueNamespace();
-        FlowWithSource savedFlow1 = flowRepository.create(GenericFlow.of(buildFlow(namespace, List.of(MCP_TRIGGER_ONE))));
-        FlowWithSource savedFlow2 = flowRepository.create(GenericFlow.of(buildFlow(namespace, List.of(MCP_TRIGGER_TWO))));
+        FlowWithSource savedFlow1 = flowRepository.create(GenericFlow.of(buildFlow(List.of(MCP_TRIGGER_ONE))));
+        FlowWithSource savedFlow2 = flowRepository.create(GenericFlow.of(buildFlow(List.of(MCP_TRIGGER_TWO))));
 
         // When
         List<McpServerFeatures.AsyncToolSpecification> tools = mcpToolService.listToolSpecsForServer(null, SERVER_ID);
@@ -142,8 +145,7 @@ class McpToolServiceTest {
     @Test
     void givenDeletedFlowWithMcpToolTrigger_whenListToolSpecsForServer_thenNoToolSpecsReturned() {
         // Given
-        String namespace = uniqueNamespace();
-        FlowWithSource savedFlow = flowRepository.create(GenericFlow.of(buildFlow(namespace, List.of(MCP_TRIGGER_ONE))));
+        FlowWithSource savedFlow = flowRepository.create(GenericFlow.of(buildFlow(List.of(MCP_TRIGGER_ONE))));
         flowRepository.delete(savedFlow);
 
         // When
@@ -156,8 +158,7 @@ class McpToolServiceTest {
     @Test
     void givenFlowWithDisabledMcpToolTrigger_whenListToolSpecsForServer_thenNoToolSpecsReturned() {
         // Given
-        String namespace = uniqueNamespace();
-        FlowWithSource savedFlow = flowRepository.create(GenericFlow.of(buildFlow(namespace, List.of(DISABLED_MCP_TRIGGER))));
+        FlowWithSource savedFlow = flowRepository.create(GenericFlow.of(buildFlow(List.of(DISABLED_MCP_TRIGGER))));
 
         // When
         List<McpServerFeatures.AsyncToolSpecification> tools = mcpToolService.listToolSpecsForServer(null, SERVER_ID);
@@ -169,8 +170,7 @@ class McpToolServiceTest {
     @Test
     void givenFlowsWithoutTrigger_whenListToolSpecsForServer_thenNoToolSpecsReturned() {
         // Given
-        String namespace = uniqueNamespace();
-        FlowWithSource savedFlow = flowRepository.create(GenericFlow.of(buildFlow(namespace, List.of())));
+        FlowWithSource savedFlow = flowRepository.create(GenericFlow.of(buildFlow(List.of())));
         try {
             // When
             List<McpServerFeatures.AsyncToolSpecification> tools = mcpToolService.listToolSpecsForServer(null, SERVER_ID);
@@ -182,14 +182,21 @@ class McpToolServiceTest {
         }
     }
 
-    private static String uniqueNamespace() {
-        return "io.kestra.test.mcp." + IdUtils.create().toLowerCase();
+    @SuppressWarnings("unchecked")
+    private List<AbstractTrigger> addServerIdToMcpTrigger(List<AbstractTrigger> triggers) {
+        return triggers.stream().map(trigger -> {
+                if (trigger instanceof McpToolTrigger toolTrigger) {
+                    return toolTrigger.toBuilder().mcpServer(SERVER_ID).build();
+                }
+                return trigger;
+            }
+        ).toList();
     }
 
-    private static Flow buildFlow(String namespace, List<AbstractTrigger> triggers) {
+    private Flow buildFlow(List<AbstractTrigger> triggers) {
         return Flow.builder()
             .id(IdUtils.create())
-            .namespace(namespace)
+            .namespace("namespace")
             .tasks(List.of(
                 Return.builder()
                     .id("task")
@@ -197,7 +204,7 @@ class McpToolServiceTest {
                     .format(Property.ofValue("test"))
                     .build()
             ))
-            .triggers(triggers)
+            .triggers(addServerIdToMcpTrigger(triggers))
             .build();
     }
 }

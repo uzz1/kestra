@@ -84,11 +84,11 @@ class McpToolControllerRunnerTest {
     @Test
     void givenKnownTool_whenToolCallWithValidInput_thenSuccessResultReturnedViaSse() throws InterruptedException {
         // Given
-        String serverName = saveServer(true, null);
+        String serverId = saveServer(true, null);
         CountDownLatch completionLatch = new CountDownLatch(1);
         CountDownLatch continueLatch = new CountDownLatch(1);
-        String toolName = saveFlowWithCountDownLatch(serverName, completionLatch, continueLatch);
-        String sessionId = initialize(serverName);
+        String toolName = saveFlowWithCountDownLatch(serverId, completionLatch, continueLatch);
+        String sessionId = initialize(serverId);
 
         McpSchema.JSONRPCRequest callRequest = new McpSchema.JSONRPCRequest(
             McpSchema.JSONRPC_VERSION,
@@ -102,7 +102,7 @@ class McpToolControllerRunnerTest {
         try {
             // When
             String body = client.toBlocking().retrieve(
-                mcpPost(serverName, callRequest, sessionId),
+                mcpPost(serverId, callRequest, sessionId),
                 String.class
             );
 
@@ -143,10 +143,10 @@ class McpToolControllerRunnerTest {
     @Test
     void givenKnownTool_whenToolCallExecutionTimesOut_thenTimeoutErrorReturnedViaSse() {
         // Given
-        String serverName = saveServer(true, null);
+        String serverId = saveServer(true, null);
         CountDownLatch neverReleasedLatch = new CountDownLatch(1);  // intentionally never counted down
-        String toolName = saveFlowWithBlockingCountDownLatch(serverName, neverReleasedLatch);
-        String sessionId = initialize(serverName);
+        String toolName = saveFlowWithBlockingCountDownLatch(serverId, neverReleasedLatch);
+        String sessionId = initialize(serverId);
 
         McpSchema.JSONRPCRequest callRequest = new McpSchema.JSONRPCRequest(
             McpSchema.JSONRPC_VERSION,
@@ -157,7 +157,7 @@ class McpToolControllerRunnerTest {
 
         // When
         String body = client.toBlocking().retrieve(
-            mcpPost(serverName, callRequest, sessionId),
+            mcpPost(serverId, callRequest, sessionId),
             String.class
         );
 
@@ -169,10 +169,9 @@ class McpToolControllerRunnerTest {
 
     private String saveServer(boolean enabled, String systemPrompt) {
         String serverName = "server-" + IdUtils.create();
-        Mcp server = new Mcp(TenantService.MAIN_TENANT, null, TEST_NAMESPACE, serverName,
-            "A test MCP server", systemPrompt, null, null, enabled, null, null, false, false, null, null);
-        mcpRepository.save(null, server);
-        return serverName;
+        Mcp server = new Mcp(TenantService.MAIN_TENANT, null, serverName, null,
+            systemPrompt, null, null, enabled,  false, false, null, null);
+        return mcpRepository.save(null, server).id();
     }
 
     private String serverUrl(String serverName) {
@@ -197,16 +196,16 @@ class McpToolControllerRunnerTest {
         return mcpPost(serverName, message).header(HttpHeaders.MCP_SESSION_ID, sessionId);
     }
 
-    private String initialize(String serverName) {
+    private String initialize(String serverId) {
         HttpResponse<?> response = client.toBlocking().exchange(
-            mcpPost(serverName, INITIALIZE_REQUEST), Map.class
+            mcpPost(serverId, INITIALIZE_REQUEST), Map.class
         );
         String sessionId = response.getHeaders().get(HttpHeaders.MCP_SESSION_ID);
         assertThat(sessionId).isNotBlank();
         return sessionId;
     }
 
-    private String saveFlowWithCountDownLatch(String serverName, CountDownLatch completionLatch, CountDownLatch continueLatch) {
+    private String saveFlowWithCountDownLatch(String serverId, CountDownLatch completionLatch, CountDownLatch continueLatch) {
         String toolName = "tool-" + IdUtils.create().toLowerCase();
 
         McpToolTrigger trigger = McpToolTrigger.builder()
@@ -215,7 +214,7 @@ class McpToolControllerRunnerTest {
             .toolName(toolName)
             .title("Test Tool")
             .toolDescription("A test MCP tool")
-            .mcpServer(serverName)
+            .mcpServer(serverId)
             .build();
 
         CountDownLatchTask task = CountDownLatchTask.getTaskForCountDownLatch(

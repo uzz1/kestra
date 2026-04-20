@@ -32,8 +32,6 @@ public class McpService {
             Mcp.ServerType.PRIVATE,
             Mcp.AuthType.BASIC,
             true,
-            null,
-            null,
             false, false, null, null
         );
 

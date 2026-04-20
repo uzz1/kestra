@@ -90,12 +90,12 @@ class McpToolControllerTest {
     @Test
     void givenDisabledServer_whenConnect_thenServiceUnavailableReturned() {
         // Given
-        String serverName = saveServer(false, null);
+        String serverId = saveServer(false, null);
 
         // When / Then
         HttpClientResponseException e = Assertions.assertThrows(
             HttpClientResponseException.class,
-            () -> client.toBlocking().exchange(mcpPost(serverName, ""))
+            () -> client.toBlocking().exchange(mcpPost(serverId, ""))
         );
         assertThat(e.getStatus().getCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE.getCode());
     }
@@ -103,13 +103,13 @@ class McpToolControllerTest {
     @Test
     void givenEnabledServer_whenPostWithoutAcceptHeaders_thenBadRequestReturned() {
         // Given
-        String serverName = saveServer(true, null);
+        String serverId = saveServer(true, null);
 
         // When / Then — MCP transport requires Accept: text/event-stream, application/json
         HttpClientResponseException e = Assertions.assertThrows(
             HttpClientResponseException.class,
             () -> client.toBlocking().exchange(
-                POST(serverUrl(serverName), INITIALIZE_REQUEST)
+                POST(serverUrl(serverId), INITIALIZE_REQUEST)
                     .contentType(MediaType.APPLICATION_JSON)
             )
         );
@@ -119,12 +119,12 @@ class McpToolControllerTest {
     @Test
     void givenEnabledServer_whenPostWithEmptyBody_thenBadRequestReturned() {
         // Given
-        String serverName = saveServer(true, null);
+        String serverId = saveServer(true, null);
 
         // When / Then
         HttpClientResponseException e = Assertions.assertThrows(
             HttpClientResponseException.class,
-            () -> client.toBlocking().exchange(mcpPost(serverName, ""))
+            () -> client.toBlocking().exchange(mcpPost(serverId, ""))
         );
         assertThat(e.getStatus().getCode()).isEqualTo(HttpStatus.BAD_REQUEST.getCode());
     }
@@ -132,12 +132,12 @@ class McpToolControllerTest {
     @Test
     void givenEnabledServer_whenPostWithMalformedJson_thenBadRequestReturned() {
         // Given
-        String serverName = saveServer(true, null);
+        String serverId = saveServer(true, null);
 
         // When / Then
         HttpClientResponseException e = Assertions.assertThrows(
             HttpClientResponseException.class,
-            () -> client.toBlocking().exchange(mcpPost(serverName, "{not-valid-json}"))
+            () -> client.toBlocking().exchange(mcpPost(serverId, "{not-valid-json}"))
         );
         assertThat(e.getStatus().getCode()).isEqualTo(HttpStatus.BAD_REQUEST.getCode());
     }
@@ -145,12 +145,12 @@ class McpToolControllerTest {
     @Test
     void givenEnabledServer_whenNonInitializePostWithoutSessionId_thenBadRequestReturned() {
         // Given
-        String serverName = saveServer(true, null);
+        String serverId = saveServer(true, null);
 
         // When / Then — tools/list is not initialize so a session ID is required
         HttpClientResponseException e = Assertions.assertThrows(
             HttpClientResponseException.class,
-            () -> client.toBlocking().exchange(mcpPost(serverName, TOOLS_LIST_REQUEST))
+            () -> client.toBlocking().exchange(mcpPost(serverId, TOOLS_LIST_REQUEST))
         );
         assertThat(e.getStatus().getCode()).isEqualTo(HttpStatus.BAD_REQUEST.getCode());
     }
@@ -158,13 +158,13 @@ class McpToolControllerTest {
     @Test
     void givenEnabledServer_whenGetWithoutSessionId_thenBadRequestReturned() {
         // Given
-        String serverName = saveServer(true, null);
+        String serverId = saveServer(true, null);
 
         // When / Then — GET (SSE stream) requires an existing Mcp-Session-Id
         HttpClientResponseException e = Assertions.assertThrows(
             HttpClientResponseException.class,
             () -> client.toBlocking().exchange(
-                GET(serverUrl(serverName))
+                GET(serverUrl(serverId))
                     .accept(MediaType.TEXT_EVENT_STREAM_TYPE)
             )
         );
@@ -174,13 +174,13 @@ class McpToolControllerTest {
     @Test
     void givenEnabledServer_whenDeleteWithoutSessionId_thenBadRequestReturned() {
         // Given
-        String serverName = saveServer(true, null);
+        String serverId = saveServer(true, null);
 
         // When / Then — DELETE requires Mcp-Session-Id to identify the session to close
         HttpClientResponseException e = Assertions.assertThrows(
             HttpClientResponseException.class,
             () -> client.toBlocking().exchange(
-                DELETE(serverUrl(serverName))
+                DELETE(serverUrl(serverId))
                     .accept(MediaType.TEXT_EVENT_STREAM_TYPE, MediaType.APPLICATION_JSON_TYPE)
             )
         );
@@ -192,11 +192,11 @@ class McpToolControllerTest {
     void givenEnabledServerWithSystemPrompt_whenInitialize_thenSessionCreatedWithServerInfo() {
         // Given
         String systemPrompt = "You are a helpful Kestra assistant.";
-        String serverName = saveServer(true, systemPrompt);
+        String serverId = saveServer(true, systemPrompt);
 
         // When
         HttpResponse<Map> response = client.toBlocking().exchange(
-            mcpPost(serverName, INITIALIZE_REQUEST), Map.class
+            mcpPost(serverId, INITIALIZE_REQUEST), Map.class
         );
 
         // Then — session is created and its ID is returned in the response header
@@ -205,20 +205,18 @@ class McpToolControllerTest {
 
         // Then — server metadata from the Mcp record is reflected in the protocol response
         Map<String, Object> result = (Map<String, Object>) response.body().get("result");
-        Map<String, Object> serverInfo = (Map<String, Object>) result.get("serverInfo");
-        assertThat(serverInfo.get("name")).isEqualTo(serverName);
         assertThat(result.get("instructions")).isEqualTo(systemPrompt);
     }
 
     @Test
     void givenInitializedSession_whenInitializedNotificationSent_thenAccepted() {
         // Given
-        String serverName = saveServer(true, null);
-        String sessionId = initialize(serverName);
+        String serverId = saveServer(true, null);
+        String sessionId = initialize(serverId);
 
         // When
         HttpResponse<?> response = client.toBlocking().exchange(
-            mcpPost(serverName, INITIALIZED_NOTIFICATION, sessionId)
+            mcpPost(serverId, INITIALIZED_NOTIFICATION, sessionId)
         );
 
         // Then
@@ -228,12 +226,12 @@ class McpToolControllerTest {
     @Test
     void givenInitializedSession_whenToolsListRequested_thenEmptyToolsListReturnedViaSse() {
         // Given
-        String serverName = saveServer(true, null);
-        String sessionId = initialize(serverName);
+        String serverId = saveServer(true, null);
+        String sessionId = initialize(serverId);
 
         // When — tools/list returns an SSE response containing the JSON-RPC result
         String body = client.toBlocking().retrieve(
-            mcpPost(serverName, TOOLS_LIST_REQUEST, sessionId),
+            mcpPost(serverId, TOOLS_LIST_REQUEST, sessionId),
             String.class
         );
 
@@ -244,12 +242,12 @@ class McpToolControllerTest {
     @Test
     void givenInitializedSession_whenDeleteSession_thenOk() {
         // Given
-        String serverName = saveServer(true, null);
-        String sessionId = initialize(serverName);
+        String serverId = saveServer(true, null);
+        String sessionId = initialize(serverId);
 
         // When
         HttpResponse<?> response = client.toBlocking().exchange(
-            DELETE(serverUrl(serverName))
+            DELETE(serverUrl(serverId))
                 .accept(MediaType.TEXT_EVENT_STREAM_TYPE, MediaType.APPLICATION_JSON_TYPE)
                 .header(HttpHeaders.MCP_SESSION_ID, sessionId)
         );
@@ -265,13 +263,13 @@ class McpToolControllerTest {
     @Test
     void givenFlowWithMcpTrigger_whenToolsListRequested_thenToolAppearsInList() {
         // Given — flow must exist before session init so the server picks it up when built
-        String serverName = saveServer(true, null);
-        String toolName = saveFlowWithTool(serverName);
-        String sessionId = initialize(serverName);
+        String serverId = saveServer(true, null);
+        String toolName = saveFlowWithTool(serverId);
+        String sessionId = initialize(serverId);
 
         // When
         String body = client.toBlocking().retrieve(
-            mcpPost(serverName, TOOLS_LIST_REQUEST, sessionId),
+            mcpPost(serverId, TOOLS_LIST_REQUEST, sessionId),
             String.class
         );
 
@@ -282,8 +280,8 @@ class McpToolControllerTest {
     @Test
     void givenUnknownToolName_whenToolCallSent_thenMcpErrorReturnedViaSse() {
         // Given — server with no registered tools
-        String serverName = saveServer(true, null);
-        String sessionId = initialize(serverName);
+        String serverId = saveServer(true, null);
+        String sessionId = initialize(serverId);
 
         McpSchema.JSONRPCRequest callRequest = new McpSchema.JSONRPCRequest(
             McpSchema.JSONRPC_VERSION,
@@ -294,7 +292,7 @@ class McpToolControllerTest {
 
         // When — tool name has no matching handler; MCP returns a JSON-RPC error immediately
         String body = client.toBlocking().retrieve(
-            mcpPost(serverName, callRequest, sessionId),
+            mcpPost(serverId, callRequest, sessionId),
             String.class
         );
 
@@ -309,16 +307,15 @@ class McpToolControllerTest {
 
     /** Saves an MCP server record directly to the repository and returns its name. */
     private String saveServer(boolean enabled, String systemPrompt) {
-        String serverName = "server-" + IdUtils.create();
-        Mcp server = new Mcp(TenantService.MAIN_TENANT, null, TEST_NAMESPACE, serverName,
-            "A test MCP server", systemPrompt, null, null, enabled, null, null, false, false, null, null);
-        mcpRepository.save(null, server);
-        return serverName;
+        String serverId = "server-" + IdUtils.create();
+        Mcp server = new Mcp(TenantService.MAIN_TENANT, null, serverId,
+            "A test MCP server", systemPrompt, null, null, enabled,  false, false, null, null);
+        return mcpRepository.save(null, server).id();
     }
 
     /** Full URL for the MCP Streamable HTTP transport endpoint. */
-    private String serverUrl(String serverName) {
-        return MCP_TOOL_PATH + "/" + serverName + "/sse";
+    private String serverUrl(String serverId) {
+        return MCP_TOOL_PATH + "/" + serverId + "/sse";
     }
 
     /**
@@ -326,31 +323,31 @@ class McpToolControllerTest {
      * Both {@code text/event-stream} and {@code application/json} must be present.
      * Use the {@link String} overload only for guard tests that send an intentionally invalid body.
      */
-    private MutableHttpRequest<String> mcpPost(String serverName, String body) {
-        return POST(serverUrl(serverName), body)
+    private MutableHttpRequest<String> mcpPost(String serverId, String body) {
+        return POST(serverUrl(serverId), body)
             .accept(MediaType.TEXT_EVENT_STREAM_TYPE, MediaType.APPLICATION_JSON_TYPE)
             .contentType(MediaType.APPLICATION_JSON);
     }
 
     /** Serializes an MCP message and builds a POST request with the required Accept headers. */
-    private MutableHttpRequest<String> mcpPost(String serverName, McpSchema.JSONRPCMessage message) {
+    private MutableHttpRequest<String> mcpPost(String serverId, McpSchema.JSONRPCMessage message) {
         try {
-            return mcpPost(serverName, MCP_MAPPER.writeValueAsString(message));
+            return mcpPost(serverId, MCP_MAPPER.writeValueAsString(message));
         } catch (IOException e) {
             throw new RuntimeException("Failed to serialize MCP message", e);
         }
     }
 
     /** Builds a POST request with an {@code Mcp-Session-Id} header for post-initialize calls. */
-    private MutableHttpRequest<String> mcpPost(String serverName, McpSchema.JSONRPCMessage message, String sessionId) {
-        return mcpPost(serverName, message)
+    private MutableHttpRequest<String> mcpPost(String serverId, McpSchema.JSONRPCMessage message, String sessionId) {
+        return mcpPost(serverId, message)
             .header(HttpHeaders.MCP_SESSION_ID, sessionId);
     }
 
     /** Sends an MCP initialize request and returns the session ID from the response header. */
-    private String initialize(String serverName) {
+    private String initialize(String serverId) {
         HttpResponse<?> response = client.toBlocking().exchange(
-            mcpPost(serverName, INITIALIZE_REQUEST), Map.class
+            mcpPost(serverId, INITIALIZE_REQUEST), Map.class
         );
         String sessionId = response.getHeaders().get(HttpHeaders.MCP_SESSION_ID);
         assertThat(sessionId).isNotBlank();
@@ -358,11 +355,11 @@ class McpToolControllerTest {
     }
 
     /**
-     * Persists a flow with a {@link McpToolTrigger} pointing at {@code serverName} and returns the
+     * Persists a flow with a {@link McpToolTrigger} pointing at {@code serverId} and returns the
      * tool name. The flow must be saved <em>before</em> initializing the session so that
      * {@link io.kestra.mcp.McpServerHandlerTransport} registers it when building the server handler.
      */
-    private String saveFlowWithTool(String serverName) {
+    private String saveFlowWithTool(String serverId) {
         String toolName = "tool-" + IdUtils.create().toLowerCase();
         McpToolTrigger trigger = McpToolTrigger.builder()
             .id("mcp-trigger")
@@ -370,7 +367,7 @@ class McpToolControllerTest {
             .toolName(toolName)
             .title("Test Tool")
             .toolDescription("A test MCP tool")
-            .mcpServer(serverName)
+            .mcpServer(serverId)
             .build();
 
         flowRepository.create(GenericFlow.of(

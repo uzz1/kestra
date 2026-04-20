@@ -22,6 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -194,7 +195,6 @@ class KestraFluxStreamableServerTransportProviderTest {
         KestraMcpTransportContext context = buildTransportContext();
         mcpSessionRepository.save(new McpSession(
             context.getTenantId(),
-            context.getNamespace(),
             context.getServerId(),
             context.getSessionId(),
             "other-server-instance-id",
@@ -220,7 +220,7 @@ class KestraFluxStreamableServerTransportProviderTest {
         // Given — session exists on another server
         KestraMcpTransportContext context = buildTransportContext();
         mcpSessionRepository.save(new McpSession(
-            context.getTenantId(), context.getNamespace(), context.getServerId(),
+            context.getTenantId(), context.getServerId(),
             context.getSessionId(), "other-server-instance-id", null
         ));
 
@@ -254,7 +254,7 @@ class KestraFluxStreamableServerTransportProviderTest {
         String remoteSseNode = UUID.randomUUID().toString();
         String remoteSessionId = UUID.randomUUID().toString();
         mcpSessionRepository.save(new McpSession(
-            localContext.getTenantId(), localContext.getNamespace(), localContext.getServerId(),
+            localContext.getTenantId(), localContext.getServerId(),
             remoteSessionId, remoteSseNode, null
         ));
 
@@ -288,7 +288,7 @@ class KestraFluxStreamableServerTransportProviderTest {
         String remoteSseNode = UUID.randomUUID().toString();
         KestraMcpTransportContext context = buildTransportContext();
         mcpSessionRepository.save(new McpSession(
-            context.getTenantId(), context.getNamespace(), context.getServerId(),
+            context.getTenantId(), context.getServerId(),
             context.getSessionId(), remoteSseNode, null
         ));
 
@@ -318,7 +318,7 @@ class KestraFluxStreamableServerTransportProviderTest {
 
         // And — the session is removed from the repository
         assertThat(mcpSessionRepository.find(
-            context.getTenantId(), context.getNamespace(), context.getServerId(), context.getSessionId()
+            context.getTenantId(), context.getServerId(), context.getSessionId()
         )).isEmpty();
 
         // And — the owning node received a delete signal via the queue (null response + null method)
@@ -337,7 +337,7 @@ class KestraFluxStreamableServerTransportProviderTest {
         String remoteSseNode = UUID.randomUUID().toString();
         KestraMcpTransportContext context = buildTransportContext();
         mcpSessionRepository.save(new McpSession(
-            context.getTenantId(), context.getNamespace(), context.getServerId(),
+            context.getTenantId(), context.getServerId(),
             context.getSessionId(), remoteSseNode, null
         ));
 
@@ -368,7 +368,7 @@ class KestraFluxStreamableServerTransportProviderTest {
 
         // And — the repository now records this node as the SSE owner
         assertThat(mcpSessionRepository.find(
-            context.getTenantId(), context.getNamespace(), context.getServerId(), context.getSessionId()
+            context.getTenantId(), context.getServerId(), context.getSessionId()
         )).isPresent().get().extracting(McpSession::sseNode).isEqualTo(ServerInstance.INSTANCE_ID);
 
         // And — the previous owning node received a delete signal to release its in-memory state
@@ -384,8 +384,8 @@ class KestraFluxStreamableServerTransportProviderTest {
     private static KestraMcpTransportContext buildTransportContext() {
         return KestraMcpTransportContext.builder()
             .tenantId("test-tenant")
-            .namespace("io.kestra.test")
             .serverId("default")
+            .sessionId(UUID.randomUUID().toString())
             .build();
     }
 

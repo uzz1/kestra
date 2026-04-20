@@ -19,7 +19,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 
-@SuperBuilder
+@SuperBuilder(toBuilder = true)
 @ToString
 @EqualsAndHashCode(callSuper = false)
 @Getter

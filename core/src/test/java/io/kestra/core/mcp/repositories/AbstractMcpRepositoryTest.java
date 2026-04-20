@@ -40,7 +40,6 @@ public abstract class AbstractMcpRepositoryTest {
         // Then
         assertThat(saved.id()).isEqualTo(mcp.id());
         assertThat(saved.name()).isEqualTo(mcp.name());
-        assertThat(saved.namespace()).isEqualTo(mcp.namespace());
         assertThat(saved.enabled()).isTrue();
         assertThat(saved.deleted()).isFalse();
         assertThat(saved.created()).isNotNull();
@@ -79,8 +78,8 @@ public abstract class AbstractMcpRepositoryTest {
         // Given
         String tenant = TestsUtils.randomTenant(this.getClass().getSimpleName());
         Mcp original = mcpRepository.save(null, createMcp(tenant));
-        Mcp updated = new Mcp(tenant, original.id(), original.namespace(),
-            "Updated Name", "Updated description", null, null, null, false, null, false, false, null, null);
+        Mcp updated = new Mcp(tenant, original.id(),
+            "Updated Name", "Updated description", null, null, null, false, false, false, null, null);
 
         // When
         Mcp result = mcpRepository.save(original, updated);
@@ -266,6 +265,6 @@ public abstract class AbstractMcpRepositoryTest {
 
     private static Mcp createMcp(String tenantId) {
         String id = IdUtils.create();
-        return new Mcp(tenantId, id, "io.kestra.test", "Test MCP " + id, "A test MCP server", null, null, null, true, null, false, false, null, null);
+        return new Mcp(tenantId, id, "io.kestra.test", "Test MCP " + id, "A test MCP server", null, null,  true, false, false, null, null);
     }
 }
