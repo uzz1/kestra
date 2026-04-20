@@ -85,7 +85,6 @@ public class McpServerHandlerTransport {
 
         mcpServerSpec.tools(this.mcpToolService.listToolSpecsForServer(
             handlerKey.tenantId(),
-            handlerKey.namespace(),
             handlerKey.serverId()
         )).build();
     }
@@ -93,13 +92,11 @@ public class McpServerHandlerTransport {
 
     private record HandlerKey(
         String tenantId,
-        String namespace,
         String serverId
     ) {
         public static HandlerKey from(KestraMcpTransportContext kestraMcpTransportContext) {
             return new HandlerKey(
                 kestraMcpTransportContext.getTenantId(),
-                kestraMcpTransportContext.getNamespace(),
                 kestraMcpTransportContext.getServerId()
             );
         }

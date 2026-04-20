@@ -2,7 +2,6 @@ CREATE TABLE IF NOT EXISTS `mcp` (
     `key` VARCHAR(250) NOT NULL PRIMARY KEY,
     `value` JSON NOT NULL,
     `id` VARCHAR(150) GENERATED ALWAYS AS (value ->> '$.id') STORED NOT NULL,
-    `namespace` VARCHAR(150) GENERATED ALWAYS AS (value ->> '$.namespace') STORED,
     `tenant_id` VARCHAR(150) GENERATED ALWAYS AS (value ->> '$.tenantId') STORED,
     `name` VARCHAR(250) GENERATED ALWAYS AS (value ->> '$.name') STORED,
     `description` TEXT GENERATED ALWAYS AS (value ->> '$.description') STORED,
@@ -18,7 +17,6 @@ CREATE TABLE IF NOT EXISTS `mcp` (
     `updated` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX ix_deleted_tenant (deleted, tenant_id),
     INDEX ix_id_deleted_tenant (id, deleted, tenant_id),
-    INDEX ix_namespace_deleted_tenant (namespace, deleted, tenant_id),
     INDEX ix_enabled_deleted_tenant (enabled, deleted, tenant_id),
     FULLTEXT ix_fulltext (name)
 ) ENGINE INNODB CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

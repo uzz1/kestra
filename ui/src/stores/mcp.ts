@@ -7,7 +7,6 @@ export type McpIconTheme = "LIGHT" | "DARK";
 export interface McpServer {
     id: string;
     name: string;
-    namespace: string;
     description?: string;
     systemPrompt?: string;
     serverType: "PRIVATE" | "PUBLIC";
@@ -20,7 +19,6 @@ export interface McpServer {
 
 export interface McpServerPayload {
     name: string;
-    namespace: string;
     description?: string;
     systemPrompt?: string;
     serverType: "PRIVATE" | "PUBLIC";

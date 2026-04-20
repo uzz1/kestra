@@ -45,7 +45,7 @@ public abstract class AbstractJdbcMcpSessionRepository extends AbstractJdbcCrudR
     }
 
     @Override
-    public Optional<McpSession> find(String tenantId, String namespace, String serverId, String sessionId) {
+    public Optional<McpSession> find(String tenantId, String serverId, String sessionId) {
         return jdbcRepository
             .getDslContextWrapper()
             .transactionResult(configuration -> {
@@ -54,7 +54,6 @@ public abstract class AbstractJdbcMcpSessionRepository extends AbstractJdbcCrudR
                     .select(VALUE_FIELD)
                     .from(jdbcRepository.getTable())
                     .where(this.defaultFilter(tenantId))
-                    .and(field("namespace", String.class).eq(namespace))
                     .and(field("server_id", String.class).eq(serverId))
                     .and(field("session_id", String.class).eq(sessionId))
                     .fetchAny();
@@ -63,7 +62,7 @@ public abstract class AbstractJdbcMcpSessionRepository extends AbstractJdbcCrudR
     }
 
     @Override
-    public List<McpSession> findByServerId(String tenantId, String namespace, String serverId) {
+    public List<McpSession> findByServerId(String tenantId, String serverId) {
         return jdbcRepository
             .getDslContextWrapper()
             .transactionResult(configuration -> {
@@ -72,7 +71,6 @@ public abstract class AbstractJdbcMcpSessionRepository extends AbstractJdbcCrudR
                     .select(VALUE_FIELD)
                     .from(jdbcRepository.getTable())
                     .where(this.defaultFilter(tenantId))
-                    .and(field("namespace", String.class).eq(namespace))
                     .and(field("server_id", String.class).eq(serverId))
                     .fetch()
                     .map(jdbcRepository::map);

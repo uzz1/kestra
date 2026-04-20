@@ -1,6 +1,5 @@
 package io.kestra.core.mcp.services;
 
-import io.kestra.core.contexts.KestraConfig;
 import io.kestra.core.mcp.models.Mcp;
 import io.kestra.core.mcp.repositories.McpRepositoryInterface;
 import io.kestra.core.utils.IdUtils;
@@ -14,9 +13,6 @@ public class McpService {
     @Inject
     private McpRepositoryInterface mcpRepository;
 
-    @Inject
-    private KestraConfig kestraConfig;
-
     public void ensureDefaultMcpServer(final String tenantId) {
         String defaultId = IdUtils.fromParts(Mcp.DEFAULT_NAME, tenantId);
         if (mcpRepository.get(tenantId, defaultId).isPresent()) {
@@ -26,7 +22,6 @@ public class McpService {
         Mcp defaultServer = new Mcp(
             tenantId,
             defaultId,
-            kestraConfig.getSystemFlowNamespace(),
             Mcp.DEFAULT_NAME,
             "Default MCP server for this tenant. Exposes all MCP Tool triggers as tools.",
             "Expose Kestra flows as tools. Invoke a tool only when the user's request clearly " +

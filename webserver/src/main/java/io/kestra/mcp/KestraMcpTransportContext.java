@@ -12,7 +12,6 @@ import java.util.Map;
 @EqualsAndHashCode
 public class KestraMcpTransportContext implements McpTransportContext {
     private final String tenantId;
-    private final String namespace;
     private final String serverId;
     private final String userId;
     private String sessionId;
@@ -21,7 +20,6 @@ public class KestraMcpTransportContext implements McpTransportContext {
     public Object get(String key) {
         return Map.of(
             "tenantId", tenantId,
-            "namespace", namespace,
             "serverId", serverId,
             "sessionId", sessionId,
             "userId", userId

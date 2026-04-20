@@ -47,7 +47,6 @@ public class SessionProxyRepository {
             KestraMcpTransportContext context = notification.kestraMcpTransportContext();
             sessionRepository.find(
                 context.getTenantId(),
-                context.getNamespace(),
                 context.getServerId(),
                 context.getSessionId()
             ).ifPresentOrElse(
@@ -58,7 +57,6 @@ public class SessionProxyRepository {
                             McpSessionNotificationEvent.response(
                                 session.sseNode(),
                                 context.getTenantId(),
-                                context.getNamespace(),
                                 context.getServerId(),
                                 context.getSessionId(),
                                 notification.jsonrpcResponse()
@@ -83,7 +81,6 @@ public class SessionProxyRepository {
 
             KestraMcpTransportContext context = KestraMcpTransportContext.builder()
                 .tenantId(event.tenantId())
-                .namespace(event.namespace())
                 .serverId(event.serverId())
                 .sessionId(event.sessionId())
                 .build();
@@ -152,7 +149,7 @@ public class SessionProxyRepository {
                     session.sseNode(),
                     McpSessionNotificationEvent.response(
                         session.sseNode(),
-                        context.getTenantId(), context.getNamespace(), context.getServerId(),
+                        context.getTenantId(), context.getServerId(),
                         context.getSessionId(), null  // null response = delete signal
                     )
                 );
@@ -174,7 +171,6 @@ public class SessionProxyRepository {
 
         sessionRepository.save(new McpSession(
             context.getTenantId(),
-            context.getNamespace(),
             context.getServerId(),
             context.getSessionId(),
             ServerInstance.INSTANCE_ID,
@@ -204,7 +200,7 @@ public class SessionProxyRepository {
                         existing.sseNode(),
                         McpSessionNotificationEvent.response(
                             existing.sseNode(),
-                            context.getTenantId(), context.getNamespace(), context.getServerId(),
+                            context.getTenantId(), context.getServerId(),
                             context.getSessionId(), null  // null = delete signal
                         )
                     );
@@ -215,7 +211,7 @@ public class SessionProxyRepository {
         });
 
         sessionRepository.save(new McpSession(
-            context.getTenantId(), context.getNamespace(), context.getServerId(),
+            context.getTenantId(), context.getServerId(),
             context.getSessionId(), ServerInstance.INSTANCE_ID, context.getUserId()
         ));
 
@@ -243,10 +239,10 @@ public class SessionProxyRepository {
      */
     public Mono<Void> notifyRemoteSessions(String method, Object params) {
         return Flux.fromIterable(sessionProxies.keySet())
-            .map(ctx -> new ServerKey(ctx.getTenantId(), ctx.getNamespace(), ctx.getServerId()))
+            .map(ctx -> new ServerKey(ctx.getTenantId(), ctx.getServerId()))
             .distinct()
             .flatMap(key -> Flux.fromIterable(
-                sessionRepository.findByServerId(key.tenantId(), key.namespace(), key.serverId())
+                sessionRepository.findByServerId(key.tenantId(), key.serverId())
             ))
             .filter(session -> !ServerInstance.INSTANCE_ID.equals(session.sseNode()))
             .flatMap(session -> {
@@ -255,7 +251,7 @@ public class SessionProxyRepository {
                         session.sseNode(),
                         McpSessionNotificationEvent.notification(
                             session.sseNode(),
-                            session.tenantId(), session.namespace(), session.serverId(),
+                            session.tenantId(), session.serverId(),
                             session.sessionId(), method, params
                         )
                     );
@@ -270,13 +266,12 @@ public class SessionProxyRepository {
     private Optional<McpSession> getMcpSessionFromTransportContext(KestraMcpTransportContext transportContext) {
         return sessionRepository.find(
             transportContext.getTenantId(),
-            transportContext.getNamespace(),
             transportContext.getServerId(),
             transportContext.getSessionId()
         );
     }
 
-    private record ServerKey(String tenantId, String namespace, String serverId) {}
+    private record ServerKey(String tenantId, String serverId) {}
 
     public record SessionProxyNotification(
         McpSchema.JSONRPCResponse jsonrpcResponse,

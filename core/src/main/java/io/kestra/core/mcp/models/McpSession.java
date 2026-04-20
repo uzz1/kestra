@@ -6,7 +6,6 @@ import io.kestra.core.utils.IdUtils;
 
 public record McpSession(
     String tenantId,
-    String namespace,
     String serverId,
     String sessionId,
     String sseNode,

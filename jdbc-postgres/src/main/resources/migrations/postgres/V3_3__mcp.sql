@@ -2,7 +2,6 @@ CREATE TABLE IF NOT EXISTS mcp (
     "key" VARCHAR(250) NOT NULL PRIMARY KEY,
     "value" JSONB NOT NULL,
     "id" VARCHAR(150) NOT NULL GENERATED ALWAYS AS (value ->> 'id') STORED,
-    "namespace" VARCHAR(150) GENERATED ALWAYS AS (value ->> 'namespace') STORED,
     "tenant_id" VARCHAR(150) GENERATED ALWAYS AS (value ->> 'tenantId') STORED,
     "name" VARCHAR(250) GENERATED ALWAYS AS (value ->> 'name') STORED,
     "description" TEXT GENERATED ALWAYS AS (value ->> 'description') STORED,
@@ -23,7 +22,6 @@ CREATE TABLE IF NOT EXISTS mcp (
 
 CREATE INDEX IF NOT EXISTS mcp__deleted_tenant ON mcp ("deleted", "tenant_id");
 CREATE INDEX IF NOT EXISTS mcp__id_deleted_tenant ON mcp ("id", "deleted", "tenant_id");
-CREATE INDEX IF NOT EXISTS mcp__namespace_deleted_tenant ON mcp ("namespace", "deleted", "tenant_id");
 CREATE INDEX IF NOT EXISTS mcp__enabled_deleted_tenant ON mcp ("enabled", "deleted", "tenant_id");
 CREATE INDEX IF NOT EXISTS mcp__fulltext ON mcp USING GIN (fulltext);
 

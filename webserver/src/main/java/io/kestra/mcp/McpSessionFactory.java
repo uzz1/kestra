@@ -14,10 +14,9 @@ public class McpSessionFactory {
     @Inject
     SessionProxyRepository sessionProxyRepository;
 
-    public KestraMcpTransportContext build(String tenantId, String namespace, String serverId, @Nullable String sessionId) {
+    public KestraMcpTransportContext build(String tenantId, String serverId, @Nullable String sessionId) {
         return KestraMcpTransportContext.builder()
             .tenantId(tenantId)
-            .namespace(namespace)
             .serverId(serverId)
             .sessionId(sessionId != null ? sessionId : UUID.randomUUID().toString())
             .userId(null)

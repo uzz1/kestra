@@ -2,7 +2,6 @@ CREATE TABLE IF NOT EXISTS mcp (
     "key" VARCHAR(250) NOT NULL PRIMARY KEY,
     "value" TEXT NOT NULL,
     "id" VARCHAR(150) NOT NULL GENERATED ALWAYS AS (JQ_STRING("value", '.id')),
-    "namespace" VARCHAR(150) GENERATED ALWAYS AS (JQ_STRING("value", '.namespace')),
     "tenant_id" VARCHAR(150) GENERATED ALWAYS AS (JQ_STRING("value", '.tenantId')),
     "name" VARCHAR(250) GENERATED ALWAYS AS (JQ_STRING("value", '.name')),
     "description" TEXT GENERATED ALWAYS AS (JQ_STRING("value", '.description')),
@@ -21,5 +20,4 @@ CREATE TABLE IF NOT EXISTS mcp (
 
 CREATE INDEX IF NOT EXISTS mcp__deleted_tenant ON mcp ("deleted", "tenant_id");
 CREATE INDEX IF NOT EXISTS mcp__id_deleted_tenant ON mcp ("id", "deleted", "tenant_id");
-CREATE INDEX IF NOT EXISTS mcp__namespace_deleted_tenant ON mcp ("namespace", "deleted", "tenant_id");
 CREATE INDEX IF NOT EXISTS mcp__enabled_deleted_tenant ON mcp ("enabled", "deleted", "tenant_id");

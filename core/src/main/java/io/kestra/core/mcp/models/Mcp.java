@@ -29,10 +29,6 @@ public record Mcp(
 
     @NotNull
     @NotBlank
-    String namespace,
-
-    @NotNull
-    @NotBlank
     String name,
 
     String description,
@@ -138,7 +134,7 @@ public record Mcp(
     /** {@inheritDoc} */
     @Override
     public Mcp toDeleted() {
-        return new Mcp(tenantId, id, namespace, name, description, systemPrompt,
+        return new Mcp(tenantId, id, name, description, systemPrompt,
             serverType, authType, enabled, iconUrl, iconTheme, isDefault, true, created, updated);
     }
 }

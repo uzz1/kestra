@@ -7,7 +7,6 @@ import io.kestra.core.queues.event.KeyedDispatchEvent;
 public record McpSessionNotificationEvent(
     String sseNode,
     String tenantId,
-    String namespace,
     String serverId,
     String sessionId,
     Object response,
@@ -16,17 +15,17 @@ public record McpSessionNotificationEvent(
 ) implements KeyedDispatchEvent {
 
     public static McpSessionNotificationEvent response(
-        String sseNode, String tenantId, String namespace, String serverId, String sessionId,
+        String sseNode, String tenantId, String serverId, String sessionId,
         Object response
     ) {
-        return new McpSessionNotificationEvent(sseNode, tenantId, namespace, serverId, sessionId, response, null, null);
+        return new McpSessionNotificationEvent(sseNode, tenantId, serverId, sessionId, response, null, null);
     }
 
     public static McpSessionNotificationEvent notification(
-        String sseNode, String tenantId, String namespace, String serverId, String sessionId,
+        String sseNode, String tenantId, String serverId, String sessionId,
         String method, Object params
     ) {
-        return new McpSessionNotificationEvent(sseNode, tenantId, namespace, serverId, sessionId, null, method, params);
+        return new McpSessionNotificationEvent(sseNode, tenantId, serverId, sessionId, null, method, params);
     }
 
     @Override

@@ -18,11 +18,7 @@ public record ApiMcp(
     @Schema(description = "Unique identifier of the MCP server, derived from its name.", accessMode = Schema.AccessMode.READ_ONLY)
     String id,
 
-    @Schema(description = "Namespace the MCP server belongs to.")
-    @NotNull @NotBlank
-    String namespace,
-
-    @Schema(description = "Unique name of the MCP server within its namespace.")
+    @Schema(description = "Unique name of the MCP server.")
     @NotNull @NotBlank
     String name,
 
@@ -73,7 +69,6 @@ public record ApiMcp(
         }
         return new ApiMcp(
             mcp.id(),
-            mcp.namespace(),
             mcp.name(),
             mcp.description(),
             mcp.systemPrompt(),

@@ -391,8 +391,6 @@
         {value: "API_TOKEN" as const, labelKey: "mcp.api_token", hintKey: "mcp.bearer_token", ee: true},
     ];
 
-    const DEFAULT_NAMESPACE = "_system";
-
     const servers = ref<McpServer[]>([]);
     const loading = ref(false);
 
@@ -578,7 +576,6 @@
             if (!valid) return;
             const payload = {
                 name: form.value.name,
-                namespace: DEFAULT_NAMESPACE,
                 description: form.value.description || undefined,
                 systemPrompt: form.value.systemPrompt || undefined,
                 serverType: form.value.serverType,

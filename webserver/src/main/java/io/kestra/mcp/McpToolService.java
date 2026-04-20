@@ -68,8 +68,8 @@ public class McpToolService {
     }
 
 
-    public List<McpServerFeatures.AsyncToolSpecification> listToolSpecsForServer(String tenantId, String namespace, String serverId) {
-        return fetchFlowWithMcpToolTrigger(tenantId, namespace, serverId).stream().flatMap(flow -> flow.getTriggers().stream()
+    public List<McpServerFeatures.AsyncToolSpecification> listToolSpecsForServer(String tenantId, String serverId) {
+        return fetchFlowWithMcpToolTrigger(tenantId, serverId).stream().flatMap(flow -> flow.getTriggers().stream()
                 .filter(isMcpTriggerTypeAndEnabledPredicate())
                 .map(trigger -> getAsyncToolSpecification(flow, (McpToolTrigger) trigger))
             ).toList();
@@ -141,9 +141,8 @@ public class McpToolService {
         }
     }
 
-    private List<Flow> fetchFlowWithMcpToolTrigger(String tenantId, String namespace, String serverId) {
+    private List<Flow> fetchFlowWithMcpToolTrigger(String tenantId, String serverId) {
         return flowRepositoryInterface.find(Pageable.unpaged(), tenantId, null).stream()
-            .filter(flow -> flow.getNamespace().equals(namespace))
             .filter(flow ->
                 flow.getTriggers().stream().anyMatch(trigger ->
                     trigger.getClass().equals(McpToolTrigger.class) && ((McpToolTrigger) trigger).getMcpServer().equals(serverId)

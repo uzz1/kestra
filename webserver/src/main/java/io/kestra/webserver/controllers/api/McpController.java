@@ -115,7 +115,7 @@ public class McpController {
             throw new ConflictException("MCP server already exists for id: '" + id + "'");
         }
 
-        Mcp toSave = new Mcp(tenantId, null, mcp.namespace(),
+        Mcp toSave = new Mcp(tenantId, null,
             mcp.name(), mcp.description(), mcp.systemPrompt(), mcp.serverType(), mcp.authType(),
             mcp.enabled(), null, mcp.iconTheme(), false, false, null, null);
 
@@ -142,7 +142,7 @@ public class McpController {
         requireEnvCompatibleAuthType(mcp.authType());
 
         // iconUrl is managed exclusively via the dedicated icon endpoints — preserve existing value
-        Mcp toSave = new Mcp(tenantId, id, mcp.namespace(),
+        Mcp toSave = new Mcp(tenantId, id,
             mcp.name(), mcp.description(), mcp.systemPrompt(), mcp.serverType(), mcp.authType(),
             mcp.enabled(), existing.get().iconUrl(), mcp.iconTheme(), false, false, null, null);
 
@@ -195,7 +195,7 @@ public class McpController {
         }
 
         URI stored = storageInterface.put(tenantId, null, iconUri, icon.getInputStream());
-        Mcp updated = new Mcp(tenantId, id, existing.namespace(),
+        Mcp updated = new Mcp(tenantId, id,
             existing.name(), existing.description(), existing.systemPrompt(),
             existing.serverType(), existing.authType(), existing.enabled(),
             stored.toString(), existing.iconTheme(), false, false, null, null);
@@ -238,7 +238,7 @@ public class McpController {
             storageInterface.delete(tenantId, null, URI.create(existing.iconUrl()));
         }
 
-        Mcp updated = new Mcp(tenantId, id, existing.namespace(),
+        Mcp updated = new Mcp(tenantId, id,
             existing.name(), existing.description(), existing.systemPrompt(),
             existing.serverType(), existing.authType(), existing.enabled(),
             null, existing.iconTheme(), false, false, null, null);
@@ -264,7 +264,7 @@ public class McpController {
             throw new HttpStatusException(HttpStatus.NOT_FOUND, "MCP server not found: " + id);
         }
         Mcp mcp = existing.get();
-        Mcp toggled = new Mcp(tenantId, mcp.id(), mcp.namespace(),
+        Mcp toggled = new Mcp(tenantId, mcp.id(),
             mcp.name(), mcp.description(), mcp.systemPrompt(), mcp.serverType(), mcp.authType(),
             !mcp.enabled(), mcp.iconUrl(), mcp.iconTheme(), false, false, null, null);
         return HttpResponse.ok(ApiMcp.from(mcpRepository.save(mcp, toggled)));

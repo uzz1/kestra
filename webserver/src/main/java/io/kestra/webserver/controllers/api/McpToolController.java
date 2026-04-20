@@ -72,7 +72,7 @@ public class McpToolController {
         }
 
         var transportContext = sessionFactory.build(
-            tenantId, mcpServer.get().namespace(), id, request.getHeaders().get(HttpHeaders.MCP_SESSION_ID)
+            tenantId, id, request.getHeaders().get(HttpHeaders.MCP_SESSION_ID)
         );
 
         return handlerRegistry.getServerHandler(transportContext).handleRequest(request, transportContext);

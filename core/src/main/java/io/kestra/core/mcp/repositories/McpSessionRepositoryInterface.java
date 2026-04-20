@@ -7,9 +7,9 @@ import java.util.Optional;
 
 public interface McpSessionRepositoryInterface {
 
-    Optional<McpSession> find(String tenantId, String namespace, String serverId, String sessionId);
+    Optional<McpSession> find(String tenantId, String serverId, String sessionId);
 
-    List<McpSession> findByServerId(String tenantId, String namespace, String serverId);
+    List<McpSession> findByServerId(String tenantId, String serverId);
 
     /**
      * Returns all sessions hosted on the given SSE node, across all tenants.
