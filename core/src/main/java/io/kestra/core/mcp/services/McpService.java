@@ -14,14 +14,13 @@ public class McpService {
     private McpRepositoryInterface mcpRepository;
 
     public void ensureDefaultMcpServer(final String tenantId) {
-        String defaultId = IdUtils.fromParts(Mcp.DEFAULT_NAME, tenantId);
-        if (mcpRepository.get(tenantId, defaultId).isPresent()) {
+        if (mcpRepository.get(tenantId, Mcp.DEFAULT_NAME).isPresent()) {
             return;
         }
 
         Mcp defaultServer = new Mcp(
             tenantId,
-            defaultId,
+            Mcp.DEFAULT_NAME,
             Mcp.DEFAULT_NAME,
             "Default MCP server for this tenant. Exposes all MCP Tool triggers as tools.",
             "Expose Kestra flows as tools. Invoke a tool only when the user's request clearly " +

@@ -1,9 +1,11 @@
 package io.kestra.webserver.controllers.api;
 
 import io.kestra.core.models.flows.Flow;
+import io.kestra.core.models.flows.FlowInterface;
 import io.kestra.core.models.flows.GenericFlow;
 import io.kestra.core.mcp.models.Mcp;
 import io.kestra.core.models.property.Property;
+import io.kestra.core.queues.BroadcastQueueInterface;
 import io.kestra.core.repositories.FlowRepositoryInterface;
 import io.kestra.core.mcp.repositories.McpRepositoryInterface;
 import io.kestra.core.tenant.TenantService;
@@ -15,6 +17,7 @@ import io.micronaut.http.*;
 import io.micronaut.http.client.annotation.Client;
 import io.micronaut.http.client.exceptions.HttpClientResponseException;
 import io.micronaut.reactor.http.client.ReactorHttpClient;
+import io.micronaut.reactor.http.client.ReactorSseClient;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper;
 import io.modelcontextprotocol.spec.HttpHeaders;
@@ -23,11 +26,15 @@ import io.modelcontextprotocol.spec.ProtocolVersions;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import reactor.core.Disposable;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static io.micronaut.http.HttpRequest.*;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -69,10 +76,17 @@ class McpToolControllerTest {
     ReactorHttpClient client;
 
     @Inject
+    @Client("/")
+    ReactorSseClient sseClient;
+
+    @Inject
     McpRepositoryInterface mcpRepository;
 
     @Inject
     FlowRepositoryInterface flowRepository;
+
+    @Inject
+    BroadcastQueueInterface<FlowInterface> flowQueue;
 
     @Test
     void givenUnknownServer_whenConnect_thenNotFoundReturned() {
@@ -301,6 +315,138 @@ class McpToolControllerTest {
         assertThat(body).doesNotContain("\"result\"");
     }
 
+    @Test
+    void givenPersistentSseConnection_whenFlowWithMcpToolIsDeleted_thenToolListChangeNotificationReceived() throws Exception {
+        // Given
+        String serverId = saveServer(true, null);
+        String flowId = IdUtils.create();
+        String toolName = "tool-" + IdUtils.create().toLowerCase();
+        saveFlowWithTool(serverId, flowId, toolName);
+        String sessionId = initialize(serverId);
+
+        CountDownLatch notificationReceived = new CountDownLatch(1);
+        Disposable subscription = sseClient.eventStream(
+            GET(serverUrl(serverId))
+                .accept(MediaType.TEXT_EVENT_STREAM_TYPE)
+                .header(HttpHeaders.MCP_SESSION_ID, sessionId),
+            String.class
+        ).subscribe(
+            event -> {
+                if (event.getData() != null &&
+                    event.getData().contains(McpSchema.METHOD_NOTIFICATION_TOOLS_LIST_CHANGED)) {
+                    notificationReceived.countDown();
+                }
+            },
+            error -> {},
+            () -> {}
+        );
+        Thread.sleep(200);
+
+        // When
+        client.toBlocking().exchange(
+            DELETE("/api/v1/main/flows/" + TEST_NAMESPACE + "/" + flowId)
+        );
+
+        // Then
+        assertThat(notificationReceived.await(5, TimeUnit.SECONDS)).isTrue();
+        subscription.dispose();
+    }
+
+    @Test
+    void givenPersistentSseConnection_whenFlowAssociatedToTheMcpServerAreUpdated_thenToolListChangeNotificationReceived() throws Exception {
+        // Given
+        String serverId = saveServer(true, null);
+        String toolName = saveFlowWithTool(serverId);
+        String sessionId = initialize(serverId);
+
+        CountDownLatch notificationReceived = new CountDownLatch(1);
+        Disposable subscription = sseClient.eventStream(
+            GET(serverUrl(serverId))
+                .accept(MediaType.TEXT_EVENT_STREAM_TYPE)
+                .header(HttpHeaders.MCP_SESSION_ID, sessionId),
+            String.class
+        ).subscribe(
+            event -> {
+                if (event.getData() != null &&
+                    event.getData().contains(McpSchema.METHOD_NOTIFICATION_TOOLS_LIST_CHANGED)) {
+                    notificationReceived.countDown();
+                }
+            },
+            error -> {},
+            () -> {}
+        );
+        Thread.sleep(200);
+
+        // When
+        flowQueue.emit(buildGenericFlowForQueue(serverId, toolName));
+
+        // Then
+        assertThat(notificationReceived.await(5, TimeUnit.SECONDS)).isTrue();
+        subscription.dispose();
+    }
+
+    @Test
+    void givenPersistentSseConnection_whenMcpServerIsDeleted_thenConnectionIsClosed() throws Exception {
+        // Given
+        String serverId = saveServer(true, null);
+        String sessionId = initialize(serverId);
+
+        CountDownLatch connectionClosed = new CountDownLatch(1);
+        Disposable subscription = sseClient.eventStream(
+            GET(serverUrl(serverId))
+                .accept(MediaType.TEXT_EVENT_STREAM_TYPE)
+                .header(HttpHeaders.MCP_SESSION_ID, sessionId),
+            String.class
+        ).subscribe(
+            event -> {},
+            error -> connectionClosed.countDown(),
+            connectionClosed::countDown
+        );
+        Thread.sleep(500);
+
+        // When
+        client.toBlocking().exchange(DELETE("/api/v1/main/mcp/" + serverId));
+
+        // Then
+        assertThat(connectionClosed.await(5, TimeUnit.SECONDS)).isTrue();
+        subscription.dispose();
+    }
+
+    @Test
+    void givenPersistentSseConnection_whenMcpServerIsDisabled_thenConnectionIsClosed() throws Exception {
+        // Given
+        String serverId = saveServer(true, null);
+        String sessionId = initialize(serverId);
+
+        CountDownLatch connectionClosed = new CountDownLatch(1);
+        AtomicBoolean closedGracefully = new AtomicBoolean(false);
+        Disposable subscription = sseClient.eventStream(
+            GET(serverUrl(serverId))
+                .accept(MediaType.TEXT_EVENT_STREAM_TYPE)
+                .header(HttpHeaders.MCP_SESSION_ID, sessionId),
+            String.class
+        ).subscribe(
+            event -> {},
+            error -> connectionClosed.countDown(),
+            () -> {
+                closedGracefully.set(true);
+                connectionClosed.countDown();
+            }
+        );
+        Thread.sleep(500);
+
+        // When
+        client.toBlocking().exchange(
+            PATCH("/api/v1/main/mcp/" + serverId + "/toggle", "")
+                .contentType(MediaType.APPLICATION_JSON)
+        );
+
+        // Then
+        assertThat(connectionClosed.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(closedGracefully.get()).isTrue();
+        subscription.dispose();
+    }
+
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
@@ -354,13 +500,7 @@ class McpToolControllerTest {
         return sessionId;
     }
 
-    /**
-     * Persists a flow with a {@link McpToolTrigger} pointing at {@code serverId} and returns the
-     * tool name. The flow must be saved <em>before</em> initializing the session so that
-     * {@link io.kestra.mcp.McpServerHandlerTransport} registers it when building the server handler.
-     */
-    private String saveFlowWithTool(String serverId) {
-        String toolName = "tool-" + IdUtils.create().toLowerCase();
+    private FlowInterface buildGenericFlowForQueue(String serverId, String toolName) {
         McpToolTrigger trigger = McpToolTrigger.builder()
             .id("mcp-trigger")
             .type(McpToolTrigger.class.getName())
@@ -369,8 +509,7 @@ class McpToolControllerTest {
             .toolDescription("A test MCP tool")
             .mcpServer(serverId)
             .build();
-
-        flowRepository.create(GenericFlow.of(
+        return GenericFlow.of(
             Flow.builder()
                 .id(IdUtils.create())
                 .namespace(TEST_NAMESPACE)
@@ -384,7 +523,39 @@ class McpToolControllerTest {
                 ))
                 .triggers(List.of(trigger))
                 .build()
-        ));
+        );
+    }
+
+    private String saveFlowWithTool(String serverId) {
+        String toolName = "tool-" + IdUtils.create().toLowerCase();
+        saveFlowWithTool(serverId, IdUtils.create(), toolName);
         return toolName;
+    }
+
+    private void saveFlowWithTool(String serverId, String flowId, String toolName) {
+        McpToolTrigger trigger = McpToolTrigger.builder()
+            .id("mcp-trigger")
+            .type(McpToolTrigger.class.getName())
+            .toolName(toolName)
+            .title("Test Tool")
+            .toolDescription("A test MCP tool")
+            .mcpServer(serverId)
+            .build();
+
+        flowRepository.create(GenericFlow.of(
+            Flow.builder()
+                .id(flowId)
+                .namespace(TEST_NAMESPACE)
+                .tenantId(TenantService.MAIN_TENANT)
+                .tasks(List.of(
+                    Return.builder()
+                        .id("task")
+                        .type(Return.class.getName())
+                        .format(Property.ofValue("done"))
+                        .build()
+                ))
+                .triggers(List.of(trigger))
+                .build()
+        ));
     }
 }

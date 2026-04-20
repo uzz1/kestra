@@ -21,6 +21,7 @@ import lombok.experimental.SuperBuilder;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 
 @SuperBuilder(toBuilder = true)
@@ -50,7 +51,9 @@ public class McpToolTrigger extends AbstractTrigger implements TriggerOutput<Mcp
 
     @NotNull
     @Builder.Default
-    private String mcpServer = "default";
+    private String mcpServer = DEFAULT_SERVER_ID;
+
+    public static final String DEFAULT_SERVER_ID = "default";
 
     public Execution evaluate(
         Flow flow,
