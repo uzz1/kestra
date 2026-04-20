@@ -2,7 +2,6 @@ package io.kestra.mcp;
 
 import io.kestra.core.mcp.models.Mcp;
 import io.kestra.core.mcp.repositories.McpRepositoryInterface;
-import io.kestra.core.models.QueryFilter;
 import io.modelcontextprotocol.server.McpAsyncServer;
 import io.modelcontextprotocol.server.McpServer;
 import io.modelcontextprotocol.server.McpServerFeatures;

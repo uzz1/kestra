@@ -1,11 +1,12 @@
 package io.kestra.mcp;
 
+import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
-import com.github.benmanes.caffeine.cache.LoadingCache;
 import io.kestra.core.events.CrudEvent;
 import io.kestra.core.events.CrudEventType;
 import io.kestra.core.models.executions.Execution;
 import io.kestra.core.models.flows.Flow;
+import io.kestra.core.models.flows.FlowId;
 import io.kestra.core.models.flows.Input;
 import io.kestra.core.models.triggers.AbstractTrigger;
 import io.kestra.core.queues.DispatchQueueInterface;
@@ -14,7 +15,6 @@ import io.kestra.core.repositories.FlowRepositoryInterface;
 import io.kestra.core.services.ExecutionStreamingService;
 import io.kestra.core.utils.ListUtils;
 import io.kestra.plugin.core.trigger.McpToolTrigger;
-import io.micronaut.context.annotation.Value;
 import io.micronaut.context.event.ApplicationEventPublisher;
 import io.micronaut.data.model.Pageable;
 import io.micronaut.http.sse.Event;
@@ -26,7 +26,6 @@ import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.time.Duration;
 import java.util.*;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
@@ -40,11 +39,8 @@ public class McpToolService {
     private final FlowToolSchemaMapper flowToolSchemaMapper;
     private final ExecutionStreamingService streamingService;
     private final ApplicationEventPublisher<CrudEvent<Execution>> eventPublisher;
-    private final Duration executionTimeout;
-
-    private final LoadingCache<ToolHandlerCacheKey, McpServerFeatures.AsyncToolSpecification> asyncToolSpecificationCache = Caffeine.newBuilder()
-        .weakValues()
-        .build((ToolHandlerCacheKey key) -> buildAsyncToolSpecification(key.flow(), key.toolTrigger()));
+    private final McpConfig mcpConfig;
+    private final Cache<ToolHandlerCacheKey, McpServerFeatures.AsyncToolSpecification> asyncToolSpecificationCache;
 
     // Todo: find out what info we should be handing back to the user in this situation.
     private static final McpSchema.CallToolResult FLOW_ERROR_CALL_TOOL_RESULT = McpSchema.CallToolResult.builder()
@@ -57,14 +53,18 @@ public class McpToolService {
         FlowRepositoryInterface flowRepositoryInterface,
         FlowToolSchemaMapper flowToolSchemaMapper,
         ExecutionStreamingService streamingService, ApplicationEventPublisher<CrudEvent<Execution>> eventPublisher,
-        @Value("${kestra.mcp.execution-timeout:PT5M}") Duration executionTimeout
+        McpConfig mcpConfig
         ) {
         this.executionQueue = executionQueue;
         this.flowRepositoryInterface = flowRepositoryInterface;
         this.flowToolSchemaMapper = flowToolSchemaMapper;
         this.streamingService = streamingService;
         this.eventPublisher = eventPublisher;
-        this.executionTimeout = executionTimeout;
+        this.mcpConfig = mcpConfig;
+        asyncToolSpecificationCache = Caffeine.newBuilder()
+            .maximumSize(mcpConfig.getToolCacheConfig().getMaximumSize())
+            .expireAfterAccess(mcpConfig.getToolCacheConfig().getExpireAfterAccess())
+            .build();
     }
 
 
@@ -76,11 +76,15 @@ public class McpToolService {
     }
 
     private McpServerFeatures.AsyncToolSpecification getAsyncToolSpecification(Flow flow, McpToolTrigger toolTrigger) {
-        log.debug("Getting AsyncToolSpecification for flow: {}/{}/{}, trigger: {}", flow.getTenantId(), flow.getNamespace(), flow.getId(), toolTrigger.getId());
-        return asyncToolSpecificationCache.get(new ToolHandlerCacheKey(flow, toolTrigger));
+        ToolHandlerCacheKey toolHandlerCacheKey = new ToolHandlerCacheKey(flow, toolTrigger);
+        return asyncToolSpecificationCache.get(
+            toolHandlerCacheKey,
+            (_) -> buildAsyncToolSpecification(flow, toolTrigger)
+        );
     }
 
     private McpServerFeatures.AsyncToolSpecification buildAsyncToolSpecification(Flow flow, McpToolTrigger toolTrigger) {
+        log.debug("Building AsyncToolSpecification for flowid: {}/{}/{}, trigger: {}", flow.getTenantId(), flow.getNamespace(), flow.getId(), toolTrigger.getId());
         return new McpServerFeatures.AsyncToolSpecification(
             flowToolSchemaMapper.buildTool(flow, toolTrigger),
             buildCallHandler(flow, toolTrigger)
@@ -132,7 +136,7 @@ public class McpToolService {
                     emitter,
                     flow
                 ))
-                .timeout(executionTimeout)
+                .timeout(mcpConfig.)
                 .last()
                 .map(Event::getData)
                 .doFinally(signalType -> streamingService.unregisterSubscriber(execution.getId(), subscriberId));
@@ -155,24 +159,11 @@ public class McpToolService {
     }
 
     private record ToolHandlerCacheKey(
-        Flow flow,
-        McpToolTrigger toolTrigger
+        FlowId flowid,
+        McpToolTrigger toolTriggerId
     ) {
-        @Override
-        public boolean equals(Object o) {
-
-            if (!(o instanceof ToolHandlerCacheKey(Flow flow1, McpToolTrigger trigger))) return false;
-            return Objects.equals(flow.getTenantId(), flow1.getTenantId())
-                && Objects.equals(flow.getNamespace(), flow1.getNamespace())
-                && Objects.equals(flow.getId(), flow1.getId())
-                && Objects.equals(flow.getRevision(), flow1.getRevision())
-                && Objects.equals(flow.getUpdated(), flow1.getUpdated())
-                && Objects.equals(toolTrigger, trigger);
-        }
-
-        @Override
-        public int hashCode() {
-            return Objects.hash(flow.getTenantId(), flow.getNamespace(), flow.getId(), flow.getRevision(), flow.getUpdated(), toolTrigger);
+        private ToolHandlerCacheKey(Flow flow, McpToolTrigger toolTrigger) {
+            this(FlowId.of(flow.getTenantId(), flow.getNamespace(), flow.getId(), flow.getRevision()), toolTrigger);
         }
     }
 }
