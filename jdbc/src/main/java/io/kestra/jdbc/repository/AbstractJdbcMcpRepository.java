@@ -9,6 +9,8 @@ import org.jooq.impl.DSL;
 
 import io.kestra.core.events.CrudEvent;
 import io.kestra.core.mcp.models.Mcp;
+import io.kestra.core.queues.BroadcastQueueInterface;
+import io.kestra.core.queues.QueueException;
 import io.kestra.core.repositories.ArrayListTotal;
 import io.kestra.core.mcp.repositories.McpRepositoryInterface;
 
@@ -20,11 +22,14 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public abstract class AbstractJdbcMcpRepository extends AbstractJdbcCrudRepository<Mcp> implements McpRepositoryInterface {
     private final ApplicationEventPublisher<CrudEvent<Mcp>> eventPublisher;
+    private final BroadcastQueueInterface<Mcp> mcpQueue;
 
     public AbstractJdbcMcpRepository(io.kestra.jdbc.AbstractJdbcRepository<Mcp> jdbcRepository,
-        ApplicationEventPublisher<CrudEvent<Mcp>> eventPublisher) {
+        ApplicationEventPublisher<CrudEvent<Mcp>> eventPublisher,
+        BroadcastQueueInterface<Mcp> mcpQueue) {
         super(jdbcRepository);
         this.eventPublisher = eventPublisher;
+        this.mcpQueue = mcpQueue;
     }
 
     @Override
@@ -85,6 +90,11 @@ public abstract class AbstractJdbcMcpRepository extends AbstractJdbcCrudReposito
 
         this.jdbcRepository.persist(toSave);
         this.eventPublisher.publishEvent(CrudEvent.of(previousMcp, toSave));
+        try {
+            this.mcpQueue.emit(toSave);
+        } catch (QueueException e) {
+            log.warn("Failed to emit MCP server update to queue", e);
+        }
 
         return toSave;
     }
@@ -99,6 +109,11 @@ public abstract class AbstractJdbcMcpRepository extends AbstractJdbcCrudReposito
         Mcp deleted = mcp.get().toDeleted();
         this.jdbcRepository.persist(deleted);
         this.eventPublisher.publishEvent(CrudEvent.delete(mcp.get()));
+        try {
+            this.mcpQueue.emit(deleted);
+        } catch (QueueException e) {
+            log.warn("Failed to emit MCP server deletion to queue", e);
+        }
 
         return Optional.of(deleted);
     }

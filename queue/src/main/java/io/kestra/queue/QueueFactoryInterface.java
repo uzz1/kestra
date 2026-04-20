@@ -1,6 +1,7 @@
 package io.kestra.queue;
 
 import io.kestra.core.executor.command.ExecutionCommand;
+import io.kestra.core.mcp.models.Mcp;
 import io.kestra.core.models.executions.*;
 import io.kestra.core.models.flows.FlowInterface;
 import io.kestra.core.queues.BroadcastQueueInterface;
@@ -50,6 +51,8 @@ public interface QueueFactoryInterface<D> {
     DispatchQueueInterface<WorkerTaskResult> workerTaskResultQueue(D dependencies);
 
     KeyedDispatchQueueInterface<McpSessionNotificationEvent> mcpSessionNotificationQueue(D dependencies);
+
+    BroadcastQueueInterface<Mcp> mcpQueue(D dependencies);
 
     DispatchQueueInterface<TerminatedLoopExecution> terminatedLoopExecutionQueue(D dependencies);
 }

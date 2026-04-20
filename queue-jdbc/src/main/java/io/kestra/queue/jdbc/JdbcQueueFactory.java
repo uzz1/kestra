@@ -1,6 +1,7 @@
 package io.kestra.queue.jdbc;
 
 import io.kestra.core.executor.command.ExecutionCommand;
+import io.kestra.core.mcp.models.Mcp;
 import io.kestra.core.models.executions.Execution;
 import io.kestra.core.mcp.models.McpSessionNotificationEvent;
 import io.kestra.core.models.executions.ExecutionKilled;
@@ -172,6 +173,15 @@ public class JdbcQueueFactory implements QueueFactoryInterface<JdbcDependencies>
     public KeyedDispatchQueueInterface<McpSessionNotificationEvent> mcpSessionNotificationQueue(JdbcDependencies dependencies) {
         return new JdbcKeyedDispatchQueue<>(
             McpSessionNotificationEvent.class, dependencies.queueService(), dependencies.jdbcQueueClient(), dependencies.executorsUtils(), dependencies.metricRegistry(),
+            dependencies.ignoreExecutionService()
+        );
+    }
+
+    @QueueBean
+    @Override
+    public BroadcastQueueInterface<Mcp> mcpQueue(JdbcDependencies dependencies) {
+        return new JdbcBroadcastQueue<>(
+            Mcp.class, dependencies.queueService(), dependencies.jdbcQueueClient(), dependencies.executorsUtils(), dependencies.metricRegistry(),
             dependencies.ignoreExecutionService()
         );
     }

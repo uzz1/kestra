@@ -8,6 +8,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import io.kestra.core.models.HasUID;
 import io.kestra.core.models.SoftDeletable;
+import io.kestra.core.queues.event.BroadcastEvent;
 import io.kestra.core.utils.Enums;
 import io.kestra.core.utils.IdUtils;
 
@@ -52,7 +53,7 @@ public record Mcp(
 
     @Hidden
     Instant updated
-) implements HasUID, SoftDeletable<Mcp> {
+) implements HasUID, SoftDeletable<Mcp>, BroadcastEvent {
 
     /** The well-known name of the default MCP server, auto-provisioned per tenant. */
     public static final String DEFAULT_NAME = "default";
@@ -99,6 +100,13 @@ public record Mcp(
             authType = AuthType.BASIC;
         }
         isDefault = DEFAULT_NAME.equals(name);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    @JsonIgnore
+    public String key() {
+        return uid();
     }
 
     /** {@inheritDoc} */

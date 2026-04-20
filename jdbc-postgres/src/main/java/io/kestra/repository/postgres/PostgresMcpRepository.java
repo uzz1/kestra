@@ -2,6 +2,7 @@ package io.kestra.repository.postgres;
 
 import io.kestra.core.events.CrudEvent;
 import io.kestra.core.mcp.models.Mcp;
+import io.kestra.core.queues.BroadcastQueueInterface;
 import io.kestra.core.repositories.RepositoryBean;
 import io.kestra.jdbc.repository.AbstractJdbcMcpRepository;
 
@@ -14,7 +15,8 @@ import jakarta.inject.Named;
 public class PostgresMcpRepository extends AbstractJdbcMcpRepository {
     @Inject
     public PostgresMcpRepository(@Named("mcp") PostgresRepository<Mcp> repository,
-        ApplicationEventPublisher<CrudEvent<Mcp>> eventPublisher) {
-        super(repository, eventPublisher);
+        ApplicationEventPublisher<CrudEvent<Mcp>> eventPublisher,
+        BroadcastQueueInterface<Mcp> mcpQueue) {
+        super(repository, eventPublisher, mcpQueue);
     }
 }
