@@ -10,8 +10,12 @@ import io.kestra.core.models.property.Property;
 import io.kestra.core.models.triggers.AbstractTrigger;
 import io.kestra.core.models.triggers.TriggerOutput;
 import io.kestra.core.utils.IdUtils;
+import io.kestra.core.validations.Regex;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
@@ -28,6 +32,11 @@ import java.util.Map;
 @Schema(title = "Expose a flow as an MCP tool.")
 public class McpToolTrigger extends AbstractTrigger implements TriggerOutput<McpToolTrigger.Output> {
     @NotNull
+    @Size(min = 1, max = 64)
+    @Pattern(
+        regexp = "^[a-zA-Z0-9]([a-zA-Z0-9_.-]*[a-zA-Z0-9])?$",
+        message = "Tool name must contain only alphanumeric characters hyphens underscores or dots and must start and end with an alphanumeric character"
+    )
     private String toolName;
 
     @NotNull
