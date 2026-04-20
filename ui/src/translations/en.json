@@ -2205,6 +2205,7 @@
         "save": "Save Changes",
         "connect": "Connect",
         "copy_url": "Copy URL",
+        "server_id": "Server ID",
         "url_copied": "URL copied!",
         "system_prompt": "System Prompt",
         "server_type": "Server Type",

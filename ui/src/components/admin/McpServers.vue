@@ -95,6 +95,16 @@
                 labelPosition="top"
                 @submit.prevent="saveServer"
             >
+                <el-form-item v-if="editingServer" :label="t('mcp.server_id')">
+                    <div class="mcp-modal__id-row">
+                        <code class="mcp-modal__id-code">{{ editingServer.id }}</code>
+                        <el-button size="small" @click="copyModalId">
+                            <Check v-if="copiedModalId" class="text-success" />
+                            <ContentCopy v-else />
+                        </el-button>
+                    </div>
+                </el-form-item>
+
                 <el-form-item
                     :label="t('name')"
                     prop="name"
@@ -433,6 +443,15 @@
         if (iconObjectUrl) URL.revokeObjectURL(iconObjectUrl);
     });
 
+    const copiedModalId = ref(false);
+
+    const copyModalId = async (): Promise<void> => {
+        if (!editingServer.value) return;
+        await navigator.clipboard.writeText(editingServer.value.id);
+        copiedModalId.value = true;
+        setTimeout(() => { copiedModalId.value = false; }, 2000);
+    };
+
     const showConnectModal = ref(false);
     const connectingServer = ref<McpServer | null>(null);
     const copiedKey = ref<string | null>(null);
@@ -462,13 +481,12 @@
     const claudeDesktopConfig = computed(() => {
         if (!connectingServer.value) return "";
         const server = connectingServer.value;
-        const entry: Record<string, unknown> = {
-            type: "streamable-http",
-            url: sseUrl(server),
-        };
         const authHeader = authorizationHeader(server);
+        const args: string[] = ["mcp-remote", sseUrl(server)];
+        const entry: Record<string, unknown> = {command: "npx", args};
         if (authHeader) {
-            entry.headers = {Authorization: authHeader};
+            args.push("--header", "Authorization: ${AUTH_HEADER}");
+            entry.env = {AUTH_HEADER: authHeader};
         }
         return JSON.stringify({mcpServers: {[server.name]: entry}}, null, 2);
     });
@@ -699,6 +717,15 @@
       font-size: 0.875rem;
     }
 
+    &__server-id {
+      font-family: monospace;
+      font-size: 0.6875rem;
+      color: var(--ks-content-tertiary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     &__auth-badge {
       font-size: 0.6875rem;
       font-weight: 600;
@@ -770,6 +797,27 @@
 
   // Create/Edit modal
   .mcp-modal {
+    &__id-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      width: 100%;
+      background: var(--ks-background-body);
+      border: 1px solid var(--ks-border-primary);
+      border-radius: 6px;
+      padding: 0.375rem 0.75rem;
+    }
+
+    &__id-code {
+      flex: 1;
+      font-family: monospace;
+      font-size: 0.8125rem;
+      color: var(--ks-content-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     &__name-input {
       :deep(input) {
         font-family: monospace;
