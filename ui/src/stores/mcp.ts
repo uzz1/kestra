@@ -2,8 +2,6 @@ import axios from "axios";
 import {defineStore} from "pinia";
 import {apiUrl} from "override/utils/route";
 
-export type McpIconTheme = "LIGHT" | "DARK";
-
 export interface McpServer {
     id: string;
     name: string;
@@ -12,8 +10,6 @@ export interface McpServer {
     serverType: "PRIVATE" | "PUBLIC";
     authType: "BASIC" | "API_TOKEN";
     enabled: boolean;
-    iconUrl?: string;
-    iconTheme?: McpIconTheme;
     isDefault: boolean;
 }
 
@@ -24,7 +20,6 @@ export interface McpServerPayload {
     serverType: "PRIVATE" | "PUBLIC";
     authType: "BASIC" | "API_TOKEN";
     enabled: boolean;
-    iconTheme?: McpIconTheme;
 }
 
 export const useMcpStore = defineStore("mcp", () => {
@@ -52,16 +47,5 @@ export const useMcpStore = defineStore("mcp", () => {
         return data;
     };
 
-    const uploadIcon = async (id: string, file: File): Promise<McpServer> => {
-        const form = new FormData();
-        form.append("icon", file);
-        const {data} = await axios.post(`${apiUrl()}/mcp/${id}/icon`, form, {withCredentials: true});
-        return data;
-    };
-
-    const deleteIcon = async (id: string): Promise<void> => {
-        await axios.delete(`${apiUrl()}/mcp/${id}/icon`, {withCredentials: true});
-    };
-
-    return {list, create, update, remove, toggle, uploadIcon, deleteIcon};
+    return {list, create, update, remove, toggle};
 });

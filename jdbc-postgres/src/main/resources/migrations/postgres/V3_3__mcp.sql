@@ -9,8 +9,6 @@ CREATE TABLE IF NOT EXISTS mcp (
     "server_type" VARCHAR(50) GENERATED ALWAYS AS (value ->> 'serverType') STORED,
     "auth_type" VARCHAR(50) GENERATED ALWAYS AS (value ->> 'authType') STORED,
     "enabled" BOOLEAN GENERATED ALWAYS AS (CAST(value ->> 'enabled' AS BOOLEAN)) STORED,
-    "icon_url" VARCHAR(500) GENERATED ALWAYS AS (value ->> 'iconUrl') STORED,
-    "icon_theme" VARCHAR(50) GENERATED ALWAYS AS (value ->> 'iconTheme') STORED,
     "is_default" BOOLEAN GENERATED ALWAYS AS (CAST(value ->> 'isDefault' AS BOOLEAN)) STORED,
     "deleted" BOOLEAN NOT NULL GENERATED ALWAYS AS (CAST(value ->> 'deleted' AS BOOLEAN)) STORED,
     "fulltext" TSVECTOR GENERATED ALWAYS AS (

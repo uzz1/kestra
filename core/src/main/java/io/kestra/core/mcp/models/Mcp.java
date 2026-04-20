@@ -41,10 +41,6 @@ public record Mcp(
 
     boolean enabled,
 
-    String iconUrl,
-
-    IconTheme iconTheme,
-
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     boolean isDefault,
 
@@ -71,19 +67,6 @@ public record Mcp(
         @JsonCreator
         public static ServerType fromString(final String value) {
             return Enums.getForNameIgnoreCase(value, ServerType.class);
-        }
-    }
-
-    /**
-     * Indicates whether the server icon is designed for a light or dark background.
-     */
-    public enum IconTheme {
-        LIGHT,
-        DARK;
-
-        @JsonCreator
-        public static IconTheme fromString(final String value) {
-            return Enums.getForNameIgnoreCase(value, IconTheme.class);
         }
     }
 
@@ -135,6 +118,6 @@ public record Mcp(
     @Override
     public Mcp toDeleted() {
         return new Mcp(tenantId, id, name, description, systemPrompt,
-            serverType, authType, enabled, iconUrl, iconTheme, isDefault, true, created, updated);
+            serverType, authType, enabled, isDefault, true, created, updated);
     }
 }

@@ -9,8 +9,6 @@ CREATE TABLE IF NOT EXISTS mcp (
     "server_type" VARCHAR(50) GENERATED ALWAYS AS (JQ_STRING("value", '.serverType')),
     "auth_type" VARCHAR(50) GENERATED ALWAYS AS (JQ_STRING("value", '.authType')),
     "enabled" BOOLEAN GENERATED ALWAYS AS (JQ_BOOLEAN("value", '.enabled')),
-    "icon_url" VARCHAR(500) GENERATED ALWAYS AS (JQ_STRING("value", '.iconUrl')),
-    "icon_theme" VARCHAR(50) GENERATED ALWAYS AS (JQ_STRING("value", '.iconTheme')),
     "is_default" BOOLEAN GENERATED ALWAYS AS (JQ_BOOLEAN("value", '.isDefault')),
     "deleted" BOOLEAN NOT NULL GENERATED ALWAYS AS (JQ_BOOLEAN("value", '.deleted')),
     "fulltext" TEXT NOT NULL GENERATED ALWAYS AS (JQ_STRING("value", '.name')),

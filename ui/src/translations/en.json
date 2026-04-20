@@ -2232,14 +2232,7 @@
             "codex": "Codex (OpenAI)",
             "codex_hint": "Add the following to your codex.json MCP configuration:",
             "done": "Done"
-        },
-        "icon": "Icon",
-        "upload_icon": "Click to upload",
-        "choose_icon": "Choose icon",
-        "change_icon": "Change icon",
-        "remove_icon": "Remove",
-        "icon_theme_light": "Light",
-        "icon_theme_dark": "Dark"
+        }
     }
   }
 }

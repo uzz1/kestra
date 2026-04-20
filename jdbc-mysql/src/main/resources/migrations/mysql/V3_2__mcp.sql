@@ -9,8 +9,6 @@ CREATE TABLE IF NOT EXISTS `mcp` (
     `server_type` VARCHAR(50) GENERATED ALWAYS AS (value ->> '$.serverType') STORED,
     `auth_type` VARCHAR(50) GENERATED ALWAYS AS (value ->> '$.authType') STORED,
     `enabled` BOOL GENERATED ALWAYS AS (value ->> '$.enabled' = 'true') STORED,
-    `icon_url` VARCHAR(500) GENERATED ALWAYS AS (value ->> '$.iconUrl') STORED,
-    `icon_theme` VARCHAR(50) GENERATED ALWAYS AS (value ->> '$.iconTheme') STORED,
     `is_default` BOOL GENERATED ALWAYS AS (value ->> '$.isDefault' = 'true') STORED,
     `deleted` BOOL GENERATED ALWAYS AS (value ->> '$.deleted' = 'true') STORED NOT NULL,
     `created` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
