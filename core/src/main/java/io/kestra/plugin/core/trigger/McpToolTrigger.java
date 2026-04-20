@@ -46,7 +46,7 @@ public class McpToolTrigger extends AbstractTrigger implements TriggerOutput<Mcp
     private String toolDescription;
 
     @Builder.Default
-    private Annotations annotations = new Annotations(false, true, true, false);
+    private Annotations annotations = new Annotations(false, true, true, false, false);
 
     @NotNull
     @Builder.Default
@@ -84,6 +84,7 @@ public class McpToolTrigger extends AbstractTrigger implements TriggerOutput<Mcp
         boolean readOnly,
         boolean openWorld,
         boolean destructive,
-        boolean idempotent
+        boolean idempotent,
+        boolean returnDirect
     ) {}
 }

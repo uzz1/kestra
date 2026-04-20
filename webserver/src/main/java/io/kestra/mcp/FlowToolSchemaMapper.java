@@ -26,10 +26,19 @@ public class FlowToolSchemaMapper {
     };
 
     public McpSchema.Tool buildTool(Flow flow, McpToolTrigger toolTrigger) {
+        McpToolTrigger.Annotations a = toolTrigger.getAnnotations();
         return McpSchema.Tool.builder()
             .name(toolTrigger.getToolName())
             .description(toolTrigger.getDescription())
             .title(toolTrigger.getTitle())
+            .annotations(new McpSchema.ToolAnnotations(
+                null,
+                a.readOnly(),
+                a.destructive(),
+                a.idempotent(),
+                a.openWorld(),
+                a.returnDirect()
+            ))
             .inputSchema(buildToolInputSchema(
                     ListUtils.emptyOnNull(flow.getInputs())
                 )

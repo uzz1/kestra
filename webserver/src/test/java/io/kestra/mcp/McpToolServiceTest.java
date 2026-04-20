@@ -14,6 +14,7 @@ import io.kestra.plugin.core.trigger.McpToolTrigger;
 import io.kestra.plugin.core.trigger.Schedule;
 import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
+import io.modelcontextprotocol.spec.McpSchema.ToolAnnotations;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,7 +34,7 @@ class McpToolServiceTest {
         .toolName("tool-one")
         .title("Tool One")
         .toolDescription("First test tool")
-        .annotations(new McpToolTrigger.Annotations(true, false, false, true))
+        .annotations(new McpToolTrigger.Annotations(true, false, false, true, false))
         .build();
 
     private static final McpToolTrigger MCP_TRIGGER_TWO = McpToolTrigger.builder()
@@ -42,7 +43,7 @@ class McpToolServiceTest {
         .toolName("tool-two")
         .title("Tool Two")
         .toolDescription("Second test tool")
-        .annotations(new McpToolTrigger.Annotations(false, true, false, false))
+        .annotations(new McpToolTrigger.Annotations(false, true, false, false, false))
         .build();
 
     private static final McpToolTrigger DISABLED_MCP_TRIGGER = McpToolTrigger.builder()
@@ -51,7 +52,7 @@ class McpToolServiceTest {
         .toolName("disabled-tool")
         .title("Disabled Tool")
         .toolDescription("A disabled test tool")
-        .annotations(new McpToolTrigger.Annotations(true, false, false, true))
+        .annotations(new McpToolTrigger.Annotations(true, false, false, true, false))
         .disabled(true)
         .build();
 
@@ -77,7 +78,23 @@ class McpToolServiceTest {
         // Then
         assertThat(tools).hasSize(1);
         assertThat(tools.getFirst().tool().name()).isEqualTo(MCP_TRIGGER_ONE.getToolName());
+    }
 
+    @Test
+    void givenFlowWithMcpToolTrigger_whenListToolSpecsForServer_thenAnnotationsAreMapped() {
+        // Given — MCP_TRIGGER_ONE has Annotations(readOnly=true, openWorld=false, destructive=false, idempotent=true)
+        flowRepository.create(GenericFlow.of(buildFlow(List.of(MCP_TRIGGER_ONE))));
+
+        // When
+        List<McpServerFeatures.AsyncToolSpecification> tools = mcpToolService.listToolSpecsForServer(null, SERVER_ID);
+
+        // Then
+        ToolAnnotations annotations = tools.getFirst().tool().annotations();
+        assertThat(annotations).isNotNull();
+        assertThat(annotations.readOnlyHint()).isTrue();
+        assertThat(annotations.openWorldHint()).isFalse();
+        assertThat(annotations.destructiveHint()).isFalse();
+        assertThat(annotations.idempotentHint()).isTrue();
     }
 
     @Test
