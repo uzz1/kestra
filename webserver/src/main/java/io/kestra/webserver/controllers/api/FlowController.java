@@ -39,7 +39,8 @@ import io.kestra.webserver.controllers.domain.IdWithNamespace;
 import io.kestra.webserver.converters.QueryFilterFormat;
 import io.kestra.webserver.responses.BulkResponse;
 import io.kestra.webserver.responses.PagedResults;
-import io.kestra.webserver.services.ExpressionContextService;
+import io.kestra.core.services.ExpressionContext;
+import io.kestra.core.services.ExpressionContextService;
 import io.kestra.webserver.utils.CSVUtils;
 import io.kestra.webserver.utils.PageableUtils;
 import io.micronaut.core.annotation.Nullable;
@@ -838,7 +839,7 @@ public class FlowController {
         description = "Returns a categorized map of expression strings available for autocompletion in the No-Code editor."
     )
     @ApiResponse(responseCode = "200", description = "Categorized expressions map")
-    public Map<String, List<String>> expressions(
+    public ExpressionContext expressions(
         @RequestBody(description = "The flow source code") @Body String source,
         @Parameter(description = "Optional task ID to scope outputs to prior tasks") @Nullable @QueryValue String taskId) throws FlowProcessingException {
         FlowWithSource flowParsed = pluginDefaultService.parseFlowWithAllDefaults(tenantService.resolveTenant(), source, false);
