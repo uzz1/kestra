@@ -33,14 +33,16 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class McpController {
 
-    @Inject
-    private McpRepositoryInterface mcpRepository;
+    private final McpRepositoryInterface mcpRepository;
+    private final TenantService tenantService;
+    private final EditionProvider editionProvider;
 
     @Inject
-    protected TenantService tenantService;
-
-    @Inject
-    private EditionProvider editionProvider;
+    public McpController(McpRepositoryInterface mcpRepository, TenantService tenantService, EditionProvider editionProvider) {
+        this.mcpRepository = mcpRepository;
+        this.tenantService = tenantService;
+        this.editionProvider = editionProvider;
+    }
 
     @ExecuteOn(TaskExecutors.IO)
     @Get

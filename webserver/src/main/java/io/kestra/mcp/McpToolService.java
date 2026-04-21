@@ -43,7 +43,6 @@ public class McpToolService {
     private final McpConfig mcpConfig;
     private final Cache<ToolHandlerCacheKey, McpServerFeatures.AsyncToolSpecification> asyncToolSpecificationCache;
 
-    // Todo: find out what info we should be handing back to the user in this situation.
     private static final McpSchema.CallToolResult FLOW_ERROR_CALL_TOOL_RESULT = McpSchema.CallToolResult.builder()
         .isError(true)
         .addTextContent("Failed to execute flow")

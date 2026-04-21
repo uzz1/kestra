@@ -1,5 +1,6 @@
 package io.kestra.mcp;
 
+import io.kestra.core.exceptions.KestraRuntimeException;
 import io.kestra.core.mcp.models.McpSession;
 import io.kestra.core.queues.BroadcastQueueInterface;
 import io.kestra.core.queues.QueueException;
@@ -23,17 +24,18 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 @Singleton
 public class McpSessionService {
-    @Inject
-    private McpSessionRepositoryInterface sessionRepository;
-
-    @Inject
-    private BroadcastQueueInterface<McpSession> mcpSessionQueue;
-
+    private final McpSessionRepositoryInterface sessionRepository;
+    private final BroadcastQueueInterface<McpSession> mcpSessionQueue;
     private final Map<KestraMcpTransportContext, McpStreamableServerSession> streamableSessions = new ConcurrentHashMap<>();
-
     private QueueSubscriber<McpSession> sessionSubscriber;
 
     static final Duration SESSION_PURGE_AGE = Duration.ofHours(48);
+
+    @Inject
+    public McpSessionService(McpSessionRepositoryInterface sessionRepository, BroadcastQueueInterface<McpSession> mcpSessionQueue) {
+        this.sessionRepository = sessionRepository;
+        this.mcpSessionQueue = mcpSessionQueue;
+    }
 
     @PostConstruct
     public void startNotificationConsumer() {
@@ -94,7 +96,7 @@ public class McpSessionService {
      */
     void addProxyForMcpStreamableServerSession(KestraMcpTransportContext context, McpStreamableServerSession mcpStreamableServerSession) {
         if (sessionRepository.find(context.getTenantId(), context.getServerId(), context.getSessionId()).isPresent()) {
-            throw new RuntimeException("Unable to add session proxy as one is already registered");
+            throw new KestraRuntimeException("Unable to add session proxy as one is already registered for session: " + context.getSessionId());
         }
         sessionRepository.save(new McpSession(
             context.getTenantId(), context.getServerId(),

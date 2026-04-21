@@ -78,7 +78,6 @@ public class BasicAuthService {
             return;
         }
         try {
-            // save configured default credentials
             save(
                 new BasicAuthCredentials(null, basicAuthConfiguration.getUsername(), basicAuthConfiguration.getPassword())
             );

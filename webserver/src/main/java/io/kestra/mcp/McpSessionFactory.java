@@ -1,19 +1,12 @@
 package io.kestra.mcp;
 
 import io.micronaut.core.annotation.Nullable;
-import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
-import jakarta.validation.constraints.Null;
 
-import java.util.Optional;
 import java.util.UUID;
 
 @Singleton
 public class McpSessionFactory {
-
-    @Inject
-    McpSessionService mcpSessionService;
-
     public KestraMcpTransportContext build(String tenantId, String serverId, @Nullable String sessionId) {
         return KestraMcpTransportContext.builder()
             .tenantId(tenantId)

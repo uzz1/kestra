@@ -10,8 +10,12 @@ import jakarta.inject.Singleton;
 @Singleton
 public class McpService {
 
+    private final McpRepositoryInterface mcpRepository;
+
     @Inject
-    private McpRepositoryInterface mcpRepository;
+    public McpService(McpRepositoryInterface mcpRepository) {
+        this.mcpRepository = mcpRepository;
+    }
 
     public void ensureDefaultMcpServer(final String tenantId) {
         if (mcpRepository.get(tenantId, Mcp.DEFAULT_NAME).isPresent()) {

@@ -9,7 +9,6 @@ import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper;
 import io.modelcontextprotocol.spec.*;
 import io.modelcontextprotocol.spec.HttpHeaders;
 import io.modelcontextprotocol.util.KeepAliveScheduler;
-import lombok.AllArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import reactor.core.Disposable;
@@ -32,11 +31,11 @@ public class KestraFluxStreamableServerTransportProvider implements McpStreamabl
 
     public static final String MESSAGE_EVENT_TYPE = "message";
 
-    private static final McpJsonMapper jsonMapper =  new JacksonMcpJsonMapper(JsonMapper.builder().build());
+    private static final McpJsonMapper jsonMapper = new JacksonMcpJsonMapper(JsonMapper.builder().build());
 
     private McpStreamableServerSession.Factory sessionFactory;
 
-    McpSessionService mcpSessionService;
+    private final McpSessionService mcpSessionService;
 
     private final AtomicBoolean isClosing = new AtomicBoolean(false);
 
@@ -48,7 +47,7 @@ public class KestraFluxStreamableServerTransportProvider implements McpStreamabl
         .builder(() -> (isClosing.get()) ? Flux.empty() : Flux.fromIterable(this.mcpSessionService.listMcpStreamableServerSession()))
         .initialDelay(KEEP_ALIVE_INTERVAL)
         .interval(KEEP_ALIVE_INTERVAL)
-        .build();;
+        .build();
 
 
 

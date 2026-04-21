@@ -21,17 +21,23 @@ import java.util.Optional;
 @Slf4j
 @Controller("/api/v1/{tenant}/mcp")
 public class McpToolController {
-    @Inject
-    private McpServerHandlerTransport handlerRegistry;
+    private final McpServerHandlerTransport handlerRegistry;
+    private final TenantService tenantService;
+    private final McpSessionFactory sessionFactory;
+    private final McpRepositoryInterface mcpRepository;
 
     @Inject
-    private TenantService tenantService;
-
-    @Inject
-    McpSessionFactory sessionFactory;
-
-    @Inject
-    McpRepositoryInterface mcpRepository;
+    public McpToolController(
+        McpServerHandlerTransport handlerRegistry,
+        TenantService tenantService,
+        McpSessionFactory sessionFactory,
+        McpRepositoryInterface mcpRepository
+    ) {
+        this.handlerRegistry = handlerRegistry;
+        this.tenantService = tenantService;
+        this.sessionFactory = sessionFactory;
+        this.mcpRepository = mcpRepository;
+    }
 
     @Get("/{id}/sse")
     @Consumes(MediaType.APPLICATION_JSON)

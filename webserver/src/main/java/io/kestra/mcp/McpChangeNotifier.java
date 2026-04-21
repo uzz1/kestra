@@ -91,7 +91,7 @@ public class McpChangeNotifier {
         log.debug("MCP server {} changed; evicting cached instance and notifying sessions", mcp.id());
 
         if (!mcp.deleted() && mcp.enabled()) {
-            log.debug("No action needed for sever tenantId: {}, serverId: {} as it is not deleted or disabled", mcp.tenantId(), mcp.id());
+            log.debug("No action needed for server tenantId: {}, serverId: {} as it is not deleted or disabled", mcp.tenantId(), mcp.id());
             return;
         }
 

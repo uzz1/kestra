@@ -24,18 +24,23 @@ import java.util.stream.Collectors;
 public class McpServerHandlerTransport {
     private final Map<HandlerKey, KestraFluxStreamableServerTransportProvider> handlers = new ConcurrentHashMap<>();
     private final Map<HandlerKey, McpAsyncServer> servers = new ConcurrentHashMap<>();
+    private final McpErrorResponseMapper mcpErrorResponseMapper;
+    private final McpToolService mcpToolService;
+    private final McpRepositoryInterface mcpRepository;
+    private final McpSessionService mcpSessionService;
 
     @Inject
-    McpErrorResponseMapper mcpErrorResponseMapper;
-
-    @Inject
-    McpToolService mcpToolService;
-
-    @Inject
-    McpRepositoryInterface mcpRepository;
-
-    @Inject
-    McpSessionService mcpSessionService;
+    public McpServerHandlerTransport(
+        McpErrorResponseMapper mcpErrorResponseMapper,
+        McpToolService mcpToolService,
+        McpRepositoryInterface mcpRepository,
+        McpSessionService mcpSessionService
+    ) {
+        this.mcpErrorResponseMapper = mcpErrorResponseMapper;
+        this.mcpToolService = mcpToolService;
+        this.mcpRepository = mcpRepository;
+        this.mcpSessionService = mcpSessionService;
+    }
 
     public KestraFluxStreamableServerTransportProvider getServerHandler(
         KestraMcpTransportContext kestraMcpTransportContext
@@ -81,14 +86,13 @@ public class McpServerHandlerTransport {
     public Mono<Void> evictAndNotify(Mcp mcp) {
         HandlerKey key = new HandlerKey(mcp.tenantId(), mcp.id());
         KestraFluxStreamableServerTransportProvider transport = handlers.remove(key);
-        McpAsyncServer asyncServer =  servers.remove(key);
-
+        McpAsyncServer asyncServer = servers.remove(key);
 
         log.debug("Initiating graceful shutdown tenantId: {}, serverId: {} as the server is deleted or disabled", mcp.tenantId(), mcp.id());
-        Mono<Void> transportClosed = Optional.ofNullable(transport).map(KestraFluxStreamableServerTransportProvider::closeGracefully).orElseGet((() -> {
+        Mono<Void> transportClosed = Optional.ofNullable(transport).map(KestraFluxStreamableServerTransportProvider::closeGracefully).orElseGet(() -> {
             log.debug("No transport providers found for tenantId: {}, serverId: {}", mcp.tenantId(), mcp.id());
             return Mono.empty();
-        }));
+        });
 
         return transportClosed.then(Optional.ofNullable(asyncServer).map(McpAsyncServer::closeGracefully).orElseGet(() -> {
             log.debug("No server found for tenantId: {}, serverId: {}", mcp.tenantId(), mcp.id());

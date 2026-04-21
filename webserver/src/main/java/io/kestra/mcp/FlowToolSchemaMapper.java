@@ -29,7 +29,7 @@ public class FlowToolSchemaMapper {
         McpToolTrigger.Annotations a = toolTrigger.getAnnotations();
         return McpSchema.Tool.builder()
             .name(toolTrigger.getToolName())
-            .description(toolTrigger.getDescription())
+            .description(toolTrigger.getToolDescription())
             .title(toolTrigger.getTitle())
             .annotations(new McpSchema.ToolAnnotations(
                 null,

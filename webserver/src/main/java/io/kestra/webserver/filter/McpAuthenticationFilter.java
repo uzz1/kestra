@@ -1,5 +1,7 @@
 package io.kestra.webserver.filter;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import io.kestra.core.mcp.models.Mcp;
 import io.kestra.core.mcp.repositories.McpRepositoryInterface;
 import io.kestra.core.queues.BroadcastQueueInterface;
@@ -24,7 +26,7 @@ import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @Filter("/api/v1/*/mcp/*/sse")
@@ -40,7 +42,10 @@ public class McpAuthenticationFilter implements HttpServerFilter {
     private final BasicAuthService basicAuthService;
     private final TenantService tenantService;
 
-    private final ConcurrentHashMap<McpCacheKey, Mcp> mcpConfigCache = new ConcurrentHashMap<>();
+    private final Cache<McpCacheKey, Mcp> mcpConfigCache = Caffeine.newBuilder()
+        .maximumSize(500)
+        .expireAfterAccess(5, TimeUnit.MINUTES)
+        .build();
     private QueueSubscriber<Mcp> mcpSubscriber;
 
     @Inject
@@ -71,7 +76,7 @@ public class McpAuthenticationFilter implements HttpServerFilter {
             Mcp mcp = either.getLeft();
             McpCacheKey key = new McpCacheKey(mcp.tenantId(), mcp.id());
             if (mcp.deleted()) {
-                mcpConfigCache.remove(key);
+                mcpConfigCache.invalidate(key);
             } else {
                 mcpConfigCache.put(key, mcp);
             }
@@ -102,7 +107,7 @@ public class McpAuthenticationFilter implements HttpServerFilter {
         String tenantId = tenantService.resolveTenant();
         String serverId = parts[5];
         McpCacheKey key = new McpCacheKey(tenantId, serverId);
-        Mcp mcp = mcpConfigCache.get(key);
+        Mcp mcp = mcpConfigCache.getIfPresent(key);
         if (mcp == null) {
             mcp = mcpRepository.get(tenantId, serverId).orElse(null);
             if (mcp != null) {
