@@ -1,10 +1,12 @@
 package io.kestra.mcp;
 
 import io.kestra.core.mcp.repositories.McpServerRepositoryInterface;
+import io.kestra.core.queues.DispatchQueueInterface;
 import io.modelcontextprotocol.server.McpAsyncServer;
 import io.modelcontextprotocol.server.McpServer;
 import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
+import io.micronaut.context.annotation.Requires;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import lombok.extern.slf4j.Slf4j;
@@ -19,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 @Singleton
+@Requires(beans = DispatchQueueInterface.class)
 @Slf4j
 public class McpServerHandlerTransport {
     private final Map<HandlerKey, KestraFluxStreamableServerTransportProvider> handlers = new ConcurrentHashMap<>();

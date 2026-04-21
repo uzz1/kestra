@@ -7,6 +7,9 @@ import io.kestra.core.queues.BroadcastQueueInterface;
 import io.kestra.core.queues.QueueSubscriber;
 import io.kestra.plugin.core.trigger.McpToolTrigger;
 import io.micronaut.context.annotation.Context;
+import io.micronaut.context.annotation.Requires;
+import io.micronaut.context.event.ApplicationEventListener;
+import io.micronaut.context.event.StartupEvent;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import jakarta.inject.Inject;
@@ -20,8 +23,9 @@ import java.util.stream.Collectors;
 
 import static io.kestra.plugin.core.trigger.McpToolTrigger.DEFAULT_SERVER_ID;
 
-@Context
 @Slf4j
+@Singleton
+@Requires(beans = McpServerHandlerTransport.class)
 public class McpServerChangeNotifier {
     private final McpServerHandlerTransport mcpServerHandlerTransport;
     private final BroadcastQueueInterface<FlowInterface> flowQueue;
