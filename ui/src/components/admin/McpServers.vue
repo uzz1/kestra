@@ -595,15 +595,6 @@
       font-size: 0.875rem;
     }
 
-    &__server-id {
-      font-family: monospace;
-      font-size: 0.6875rem;
-      color: var(--ks-content-tertiary);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
     &__auth-badge {
       font-size: 0.6875rem;
       font-weight: 600;
@@ -822,20 +813,11 @@
       font-size: 0.75rem;
       font-weight: 700;
       flex-shrink: 0;
+      color: #fff;
 
-      &--claude {
-        background: #e8440a;
-        color: #fff;
-      }
-
-      &--cursor {
-        background: #1a1a1a;
-        color: #fff;
-      }
-
-      &--codex {
-        background: #10a37f;
-        color: #fff;
+      $badge-colors: (claude: #e8440a, cursor: #1a1a1a, codex: #10a37f);
+      @each $name, $color in $badge-colors {
+        &--#{$name} { background: $color; }
       }
     }
 
@@ -873,10 +855,6 @@
         padding: 0;
         font-family: monospace;
       }
-    }
-
-    &__pre {
-      text-align: left;
     }
 
     &__copy-btn {
