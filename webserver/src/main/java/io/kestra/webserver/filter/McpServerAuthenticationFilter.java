@@ -2,8 +2,8 @@ package io.kestra.webserver.filter;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
-import io.kestra.core.mcp.models.Mcp;
-import io.kestra.core.mcp.repositories.McpRepositoryInterface;
+import io.kestra.core.mcp.models.McpServer;
+import io.kestra.core.mcp.repositories.McpServerRepositoryInterface;
 import io.kestra.core.queues.BroadcastQueueInterface;
 import io.kestra.core.queues.QueueSubscriber;
 import io.kestra.core.tenant.TenantService;
@@ -32,30 +32,30 @@ import java.util.concurrent.TimeUnit;
 @Filter("/api/v1/*/mcp/*/sse")
 @Requires(property = "kestra.server-type", pattern = "(WEBSERVER|STANDALONE)")
 @Requires(property = "micronaut.security.enabled", notEquals = "true")
-public class McpAuthenticationFilter implements HttpServerFilter {
+public class McpServerAuthenticationFilter implements HttpServerFilter {
 
     /** Request attribute set when this filter has already made the auth decision. */
     public static final String MCP_AUTH_HANDLED = "io.kestra.mcp.auth.handled";
 
-    private final McpRepositoryInterface mcpRepository;
-    private final BroadcastQueueInterface<Mcp> mcpQueue;
+    private final McpServerRepositoryInterface mcpServerRepository;
+    private final BroadcastQueueInterface<McpServer> mcpQueue;
     private final BasicAuthService basicAuthService;
     private final TenantService tenantService;
 
-    private final Cache<McpCacheKey, Mcp> mcpConfigCache = Caffeine.newBuilder()
+    private final Cache<McpCacheKey, McpServer> mcpConfigCache = Caffeine.newBuilder()
         .maximumSize(500)
         .expireAfterAccess(5, TimeUnit.MINUTES)
         .build();
-    private QueueSubscriber<Mcp> mcpSubscriber;
+    private QueueSubscriber<McpServer> mcpSubscriber;
 
     @Inject
-    public McpAuthenticationFilter(
-        McpRepositoryInterface mcpRepository,
-        BroadcastQueueInterface<Mcp> mcpQueue,
+    public McpServerAuthenticationFilter(
+        McpServerRepositoryInterface mcpServerRepository,
+        BroadcastQueueInterface<McpServer> mcpQueue,
         BasicAuthService basicAuthService,
         TenantService tenantService
     ) {
-        this.mcpRepository = mcpRepository;
+        this.mcpServerRepository = mcpServerRepository;
         this.mcpQueue = mcpQueue;
         this.basicAuthService = basicAuthService;
         this.tenantService = tenantService;
@@ -73,12 +73,12 @@ public class McpAuthenticationFilter implements HttpServerFilter {
                 log.warn("Failed to deserialize MCP server event in auth filter: {}", either.getRight().getMessage());
                 return;
             }
-            Mcp mcp = either.getLeft();
-            McpCacheKey key = new McpCacheKey(mcp.tenantId(), mcp.id());
-            if (mcp.deleted()) {
+            McpServer mcpServer = either.getLeft();
+            McpCacheKey key = new McpCacheKey(mcpServer.tenantId(), mcpServer.id());
+            if (mcpServer.deleted()) {
                 mcpConfigCache.invalidate(key);
             } else {
-                mcpConfigCache.put(key, mcp);
+                mcpConfigCache.put(key, mcpServer);
             }
         });
     }
@@ -94,12 +94,12 @@ public class McpAuthenticationFilter implements HttpServerFilter {
     public Publisher<MutableHttpResponse<?>> doFilter(HttpRequest<?> request, ServerFilterChain chain) {
         return Mono.fromCallable(() -> resolveServer(request))
             .subscribeOn(Schedulers.boundedElastic())
-            .flatMapMany(optMcp -> optMcp.isEmpty()
+            .flatMapMany(optMcpServer -> optMcpServer.isEmpty()
                 ? chain.proceed(request)
-                : authenticate(request, chain, optMcp.get()));
+                : authenticate(request, chain, optMcpServer.get()));
     }
 
-    private Optional<Mcp> resolveServer(HttpRequest<?> request) {
+    private Optional<McpServer> resolveServer(HttpRequest<?> request) {
         String[] parts = request.getPath().split("/");
         if (parts.length < 7) {
             return Optional.empty();
@@ -107,22 +107,22 @@ public class McpAuthenticationFilter implements HttpServerFilter {
         String tenantId = tenantService.resolveTenant();
         String serverId = parts[5];
         McpCacheKey key = new McpCacheKey(tenantId, serverId);
-        Mcp mcp = mcpConfigCache.getIfPresent(key);
-        if (mcp == null) {
-            mcp = mcpRepository.get(tenantId, serverId).orElse(null);
-            if (mcp != null) {
-                mcpConfigCache.put(key, mcp);
+        McpServer mcpServer = mcpConfigCache.getIfPresent(key);
+        if (mcpServer == null) {
+            mcpServer = mcpServerRepository.get(tenantId, serverId).orElse(null);
+            if (mcpServer != null) {
+                mcpConfigCache.put(key, mcpServer);
             }
         }
-        return Optional.ofNullable(mcp);
+        return Optional.ofNullable(mcpServer);
     }
 
     private Publisher<MutableHttpResponse<?>> authenticate(
         HttpRequest<?> request,
         ServerFilterChain chain,
-        Mcp mcp
+        McpServer mcpServer
     ) {
-        if (mcp.serverType() == Mcp.ServerType.PUBLIC) {
+        if (mcpServer.serverType() == McpServer.ServerType.PUBLIC) {
             // Public servers require no auth — enabled/disabled is the controller's concern
             request.getAttributes().put(MCP_AUTH_HANDLED, true);
             return chain.proceed(request);

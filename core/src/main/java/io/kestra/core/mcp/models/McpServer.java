@@ -20,7 +20,7 @@ import jakarta.validation.constraints.Pattern;
 /**
  * Represents an MCP (Model Context Protocol) server configuration.
  */
-public record Mcp(
+public record McpServer(
     @Hidden
     @Pattern(regexp = "^[a-z0-9][a-z0-9_-]*")
     String tenantId,
@@ -53,7 +53,7 @@ public record Mcp(
 
     @Hidden
     Instant updated
-) implements HasUID, SoftDeletable<Mcp>, BroadcastEvent {
+) implements HasUID, SoftDeletable<McpServer>, BroadcastEvent {
 
     /** The well-known name of the default MCP server, auto-provisioned per tenant. */
     public static final String DEFAULT_NAME = "default";
@@ -89,7 +89,7 @@ public record Mcp(
      * Derives {@code id} from {@code name} when not provided, applies defaults for
      * {@code serverType} and {@code authType}, and computes the read-only {@code isDefault} flag.
      */
-    public Mcp {
+    public McpServer {
         if (id == null && name != null) {
             id = IdUtils.from(name);
         }
@@ -124,8 +124,8 @@ public record Mcp(
 
     /** {@inheritDoc} */
     @Override
-    public Mcp toDeleted() {
-        return new Mcp(tenantId, id, name, description, systemPrompt,
+    public McpServer toDeleted() {
+        return new McpServer(tenantId, id, name, description, systemPrompt,
             serverType, authType, enabled, isDefault, true, created, updated);
     }
 }

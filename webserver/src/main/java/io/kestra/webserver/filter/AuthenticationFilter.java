@@ -55,7 +55,7 @@ public class AuthenticationFilter implements HttpServerFilter {
                     .map(stream -> stream.anyMatch(s -> request.getPath().startsWith(s)))
                     .orElse(false);
 
-                boolean mcpAuthHandled = request.getAttribute(McpAuthenticationFilter.MCP_AUTH_HANDLED, Boolean.class)
+                boolean mcpAuthHandled = request.getAttribute(McpServerAuthenticationFilter.MCP_AUTH_HANDLED, Boolean.class)
                     .orElse(false);
 
                 if (isConfigEndpoint || isOpenUrl || isManagementEndpoint(request) || mcpAuthHandled) {

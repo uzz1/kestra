@@ -1,10 +1,10 @@
 package io.kestra.repository.mysql;
 
 import io.kestra.core.events.CrudEvent;
-import io.kestra.core.mcp.models.Mcp;
+import io.kestra.core.mcp.models.McpServer;
 import io.kestra.core.queues.BroadcastQueueInterface;
 import io.kestra.core.repositories.RepositoryBean;
-import io.kestra.jdbc.repository.AbstractJdbcMcpRepository;
+import io.kestra.jdbc.repository.AbstractJdbcMcpServerRepository;
 
 import io.micronaut.context.event.ApplicationEventPublisher;
 import jakarta.inject.Inject;
@@ -12,11 +12,11 @@ import jakarta.inject.Named;
 
 @RepositoryBean
 @MysqlRepositoryEnabled
-public class MysqlMcpRepository extends AbstractJdbcMcpRepository {
+public class MysqlMcpServerRepository extends AbstractJdbcMcpServerRepository {
     @Inject
-    public MysqlMcpRepository(@Named("mcp") MysqlRepository<Mcp> repository,
-        ApplicationEventPublisher<CrudEvent<Mcp>> eventPublisher,
-        BroadcastQueueInterface<Mcp> mcpQueue) {
+    public MysqlMcpServerRepository(@Named("mcp") MysqlRepository<McpServer> repository,
+        ApplicationEventPublisher<CrudEvent<McpServer>> eventPublisher,
+        BroadcastQueueInterface<McpServer> mcpQueue) {
         super(repository, eventPublisher, mcpQueue);
     }
 }

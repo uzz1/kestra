@@ -43,17 +43,18 @@ public class KestraFluxStreamableServerTransportProvider implements McpStreamabl
 
     private final McpErrorResponseMapper mcpErrorResponseMapper;
 
-    private final KeepAliveScheduler keepAliveScheduler = KeepAliveScheduler
-        .builder(() -> (isClosing.get()) ? Flux.empty() : Flux.fromIterable(this.mcpSessionService.listMcpStreamableServerSession()))
-        .initialDelay(KEEP_ALIVE_INTERVAL)
-        .interval(KEEP_ALIVE_INTERVAL)
-        .build();
+    private final KeepAliveScheduler keepAliveScheduler;
 
 
 
     public KestraFluxStreamableServerTransportProvider(McpErrorResponseMapper mcpErrorResponseMapper, McpSessionService mcpSessionService) {
         this.mcpErrorResponseMapper = mcpErrorResponseMapper;
         this.mcpSessionService = mcpSessionService;
+        this.keepAliveScheduler = KeepAliveScheduler
+            .builder(() -> (isClosing.get()) ? Flux.empty() : Flux.fromIterable(this.mcpSessionService.listMcpStreamableServerSession()))
+            .initialDelay(KEEP_ALIVE_INTERVAL)
+            .interval(KEEP_ALIVE_INTERVAL)
+            .build();
         this.keepAliveScheduler.start();
     }
 

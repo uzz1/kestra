@@ -1,7 +1,6 @@
 package io.kestra.mcp;
 
-import io.kestra.core.mcp.models.Mcp;
-import io.kestra.core.mcp.repositories.McpRepositoryInterface;
+import io.kestra.core.mcp.repositories.McpServerRepositoryInterface;
 import io.modelcontextprotocol.server.McpAsyncServer;
 import io.modelcontextprotocol.server.McpServer;
 import io.modelcontextprotocol.server.McpServerFeatures;
@@ -26,19 +25,19 @@ public class McpServerHandlerTransport {
     private final Map<HandlerKey, McpAsyncServer> servers = new ConcurrentHashMap<>();
     private final McpErrorResponseMapper mcpErrorResponseMapper;
     private final McpToolService mcpToolService;
-    private final McpRepositoryInterface mcpRepository;
+    private final McpServerRepositoryInterface mcpServerRepository;
     private final McpSessionService mcpSessionService;
 
     @Inject
     public McpServerHandlerTransport(
         McpErrorResponseMapper mcpErrorResponseMapper,
         McpToolService mcpToolService,
-        McpRepositoryInterface mcpRepository,
+        McpServerRepositoryInterface mcpServerRepository,
         McpSessionService mcpSessionService
     ) {
         this.mcpErrorResponseMapper = mcpErrorResponseMapper;
         this.mcpToolService = mcpToolService;
-        this.mcpRepository = mcpRepository;
+        this.mcpServerRepository = mcpServerRepository;
         this.mcpSessionService = mcpSessionService;
     }
 
@@ -82,20 +81,19 @@ public class McpServerHandlerTransport {
         return removeStale.then(upsertCurrent).then(Mono.defer(server::notifyToolsListChanged));
     }
 
-
-    public Mono<Void> evictAndNotify(Mcp mcp) {
-        HandlerKey key = new HandlerKey(mcp.tenantId(), mcp.id());
+    public Mono<Void> evictAndNotify(io.kestra.core.mcp.models.McpServer mcpServer) {
+        HandlerKey key = new HandlerKey(mcpServer.tenantId(), mcpServer.id());
         KestraFluxStreamableServerTransportProvider transport = handlers.remove(key);
         McpAsyncServer asyncServer = servers.remove(key);
 
-        log.debug("Initiating graceful shutdown tenantId: {}, serverId: {} as the server is deleted or disabled", mcp.tenantId(), mcp.id());
+        log.debug("Initiating graceful shutdown tenantId: {}, serverId: {} as the server is deleted or disabled", mcpServer.tenantId(), mcpServer.id());
         Mono<Void> transportClosed = Optional.ofNullable(transport).map(KestraFluxStreamableServerTransportProvider::closeGracefully).orElseGet(() -> {
-            log.debug("No transport providers found for tenantId: {}, serverId: {}", mcp.tenantId(), mcp.id());
+            log.debug("No transport providers found for tenantId: {}, serverId: {}", mcpServer.tenantId(), mcpServer.id());
             return Mono.empty();
         });
 
         return transportClosed.then(Optional.ofNullable(asyncServer).map(McpAsyncServer::closeGracefully).orElseGet(() -> {
-            log.debug("No server found for tenantId: {}, serverId: {}", mcp.tenantId(), mcp.id());
+            log.debug("No server found for tenantId: {}, serverId: {}", mcpServer.tenantId(), mcpServer.id());
             return Mono.empty();
         }));
     }
@@ -112,11 +110,11 @@ public class McpServerHandlerTransport {
                     .build()
             );
 
-        mcpRepository.get(handlerKey.tenantId(), handlerKey.serverId())
-            .ifPresent(mcp -> {
-                mcpServerSpec.serverInfo(mcp.name(), "1.0.0");
-                if (mcp.systemPrompt() != null) {
-                    mcpServerSpec.instructions(mcp.systemPrompt());
+        mcpServerRepository.get(handlerKey.tenantId(), handlerKey.serverId())
+            .ifPresent(mcpServer -> {
+                mcpServerSpec.serverInfo(mcpServer.name(), "1.0.0");
+                if (mcpServer.systemPrompt() != null) {
+                    mcpServerSpec.instructions(mcpServer.systemPrompt());
                 }
             });
 

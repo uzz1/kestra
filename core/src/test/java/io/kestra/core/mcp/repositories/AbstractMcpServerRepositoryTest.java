@@ -5,8 +5,9 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 
-import io.kestra.core.mcp.models.Mcp;
-import io.kestra.core.mcp.services.McpService;
+import io.kestra.core.mcp.models.McpServer;
+import io.kestra.core.mcp.repositories.McpServerRepositoryInterface;
+import io.kestra.core.mcp.services.McpServerService;
 import io.kestra.core.utils.IdUtils;
 import io.kestra.core.utils.TestsUtils;
 
@@ -20,26 +21,26 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @MicronautTest(transactional = false)
-public abstract class AbstractMcpRepositoryTest {
+public abstract class AbstractMcpServerRepositoryTest {
 
     @Inject
-    private McpRepositoryInterface mcpRepository;
+    private McpServerRepositoryInterface mcpServerRepository;
 
     @Inject
-    private McpService mcpService;
+    private McpServerService mcpServerService;
 
     @Test
     void givenNewMcpWhenSaveThenPersistedWithTimestamps() {
         // Given
         String tenant = TestsUtils.randomTenant(this.getClass().getSimpleName());
-        Mcp mcp = createMcp(tenant);
+        McpServer mcpServer = createMcpServer(tenant);
 
         // When
-        Mcp saved = mcpRepository.save(null, mcp);
+        McpServer saved = mcpServerRepository.save(null, mcpServer);
 
         // Then
-        assertThat(saved.id()).isEqualTo(mcp.id());
-        assertThat(saved.name()).isEqualTo(mcp.name());
+        assertThat(saved.id()).isEqualTo(mcpServer.id());
+        assertThat(saved.name()).isEqualTo(mcpServer.name());
         assertThat(saved.enabled()).isTrue();
         assertThat(saved.deleted()).isFalse();
         assertThat(saved.created()).isNotNull();
@@ -50,10 +51,10 @@ public abstract class AbstractMcpRepositoryTest {
     void givenExistingMcpWhenGetThenReturned() {
         // Given
         String tenant = TestsUtils.randomTenant(this.getClass().getSimpleName());
-        Mcp saved = mcpRepository.save(null, createMcp(tenant));
+        McpServer saved = mcpServerRepository.save(null, createMcpServer(tenant));
 
         // When
-        Optional<Mcp> found = mcpRepository.get(tenant, saved.id());
+        Optional<McpServer> found = mcpServerRepository.get(tenant, saved.id());
 
         // Then
         assertThat(found).isPresent();
@@ -67,7 +68,7 @@ public abstract class AbstractMcpRepositoryTest {
         String tenant = TestsUtils.randomTenant(this.getClass().getSimpleName());
 
         // When
-        Optional<Mcp> found = mcpRepository.get(tenant, "non-existent-id");
+        Optional<McpServer> found = mcpServerRepository.get(tenant, "non-existent-id");
 
         // Then
         assertThat(found).isEmpty();
@@ -77,12 +78,12 @@ public abstract class AbstractMcpRepositoryTest {
     void givenExistingMcpWhenUpdateThenChangesPersistedAndCreatedPreserved() {
         // Given
         String tenant = TestsUtils.randomTenant(this.getClass().getSimpleName());
-        Mcp original = mcpRepository.save(null, createMcp(tenant));
-        Mcp updated = new Mcp(tenant, original.id(),
+        McpServer original = mcpServerRepository.save(null, createMcpServer(tenant));
+        McpServer updated = new McpServer(tenant, original.id(),
             "Updated Name", "Updated description", null, null, null, false, false, false, null, null);
 
         // When
-        Mcp result = mcpRepository.save(original, updated);
+        McpServer result = mcpServerRepository.save(original, updated);
 
         // Then
         assertThat(result.name()).isEqualTo("Updated Name");
@@ -96,10 +97,10 @@ public abstract class AbstractMcpRepositoryTest {
     void givenUnchangedMcpWhenSaveThenPreviousReturned() {
         // Given
         String tenant = TestsUtils.randomTenant(this.getClass().getSimpleName());
-        Mcp original = mcpRepository.save(null, createMcp(tenant));
+        McpServer original = mcpServerRepository.save(null, createMcpServer(tenant));
 
         // When
-        Mcp result = mcpRepository.save(original, original);
+        McpServer result = mcpServerRepository.save(original, original);
 
         // Then
         assertThat(result).isEqualTo(original);
@@ -109,15 +110,15 @@ public abstract class AbstractMcpRepositoryTest {
     void givenExistingMcpWhenDeleteThenSoftDeletedAndNoLongerVisible() {
         // Given
         String tenant = TestsUtils.randomTenant(this.getClass().getSimpleName());
-        Mcp saved = mcpRepository.save(null, createMcp(tenant));
+        McpServer saved = mcpServerRepository.save(null, createMcpServer(tenant));
 
         // When
-        Optional<Mcp> deleted = mcpRepository.delete(tenant, saved.id());
+        Optional<McpServer> deleted = mcpServerRepository.delete(tenant, saved.id());
 
         // Then
         assertThat(deleted).isPresent();
         assertThat(deleted.get().deleted()).isTrue();
-        assertThat(mcpRepository.get(tenant, saved.id())).isEmpty();
+        assertThat(mcpServerRepository.get(tenant, saved.id())).isEmpty();
     }
 
     @Test
@@ -126,7 +127,7 @@ public abstract class AbstractMcpRepositoryTest {
         String tenant = TestsUtils.randomTenant(this.getClass().getSimpleName());
 
         // When
-        Optional<Mcp> result = mcpRepository.delete(tenant, "non-existent-id");
+        Optional<McpServer> result = mcpServerRepository.delete(tenant, "non-existent-id");
 
         // Then
         assertThat(result).isEmpty();
@@ -136,11 +137,11 @@ public abstract class AbstractMcpRepositoryTest {
     void givenMultipleMcpsWhenListThenAllReturned() {
         // Given
         String tenant = TestsUtils.randomTenant(this.getClass().getSimpleName());
-        mcpRepository.save(null, createMcp(tenant));
-        mcpRepository.save(null, createMcp(tenant));
+        mcpServerRepository.save(null, createMcpServer(tenant));
+        mcpServerRepository.save(null, createMcpServer(tenant));
 
         // When
-        ArrayListTotal<Mcp> results = mcpRepository.list(Pageable.from(1, 10), tenant);
+        ArrayListTotal<McpServer> results = mcpServerRepository.list(Pageable.from(1, 10), tenant);
 
         // Then
         assertThat(results.size()).isEqualTo(2);
@@ -151,12 +152,12 @@ public abstract class AbstractMcpRepositoryTest {
     void givenDeletedMcpWhenListThenExcludedFromResults() {
         // Given
         String tenant = TestsUtils.randomTenant(this.getClass().getSimpleName());
-        Mcp toDelete = mcpRepository.save(null, createMcp(tenant));
-        mcpRepository.save(null, createMcp(tenant));
-        mcpRepository.delete(tenant, toDelete.id());
+        McpServer toDelete = mcpServerRepository.save(null, createMcpServer(tenant));
+        mcpServerRepository.save(null, createMcpServer(tenant));
+        mcpServerRepository.delete(tenant, toDelete.id());
 
         // When
-        ArrayListTotal<Mcp> results = mcpRepository.list(Pageable.from(1, 10), tenant);
+        ArrayListTotal<McpServer> results = mcpServerRepository.list(Pageable.from(1, 10), tenant);
 
         // Then
         assertThat(results.size()).isEqualTo(1);
@@ -167,22 +168,22 @@ public abstract class AbstractMcpRepositoryTest {
         // Given
         String tenant1 = TestsUtils.randomTenant(this.getClass().getSimpleName());
         String tenant2 = TestsUtils.randomTenant(this.getClass().getSimpleName());
-        mcpRepository.save(null, createMcp(tenant1));
-        mcpRepository.save(null, createMcp(tenant2));
+        mcpServerRepository.save(null, createMcpServer(tenant1));
+        mcpServerRepository.save(null, createMcpServer(tenant2));
 
         // When / Then
-        assertThat(mcpRepository.list(Pageable.from(1, 10), tenant1).size()).isEqualTo(1);
-        assertThat(mcpRepository.list(Pageable.from(1, 10), tenant2).size()).isEqualTo(1);
+        assertThat(mcpServerRepository.list(Pageable.from(1, 10), tenant1).size()).isEqualTo(1);
+        assertThat(mcpServerRepository.list(Pageable.from(1, 10), tenant2).size()).isEqualTo(1);
     }
 
     @Test
     void givenExistingMcpWhenFindByNameThenReturned() {
         // Given
         String tenant = TestsUtils.randomTenant(this.getClass().getSimpleName());
-        Mcp saved = mcpRepository.save(null, createMcp(tenant));
+        McpServer saved = mcpServerRepository.save(null, createMcpServer(tenant));
 
         // When
-        Optional<Mcp> found = mcpRepository.findByName(tenant, saved.name());
+        Optional<McpServer> found = mcpServerRepository.findByName(tenant, saved.name());
 
         // Then
         assertThat(found).isPresent();
@@ -196,7 +197,7 @@ public abstract class AbstractMcpRepositoryTest {
         String tenant = TestsUtils.randomTenant(this.getClass().getSimpleName());
 
         // When
-        Optional<Mcp> found = mcpRepository.findByName(tenant, "non-existent-name");
+        Optional<McpServer> found = mcpServerRepository.findByName(tenant, "non-existent-name");
 
         // Then
         assertThat(found).isEmpty();
@@ -207,10 +208,10 @@ public abstract class AbstractMcpRepositoryTest {
         // Given
         String tenant1 = TestsUtils.randomTenant(this.getClass().getSimpleName());
         String tenant2 = TestsUtils.randomTenant(this.getClass().getSimpleName());
-        Mcp saved = mcpRepository.save(null, createMcp(tenant1));
+        McpServer saved = mcpServerRepository.save(null, createMcpServer(tenant1));
 
         // When
-        Optional<Mcp> found = mcpRepository.findByName(tenant2, saved.name());
+        Optional<McpServer> found = mcpServerRepository.findByName(tenant2, saved.name());
 
         // Then
         assertThat(found).isEmpty();
@@ -220,11 +221,11 @@ public abstract class AbstractMcpRepositoryTest {
     void givenDeletedMcpWhenFindByNameThenEmpty() {
         // Given
         String tenant = TestsUtils.randomTenant(this.getClass().getSimpleName());
-        Mcp saved = mcpRepository.save(null, createMcp(tenant));
-        mcpRepository.delete(tenant, saved.id());
+        McpServer saved = mcpServerRepository.save(null, createMcpServer(tenant));
+        mcpServerRepository.delete(tenant, saved.id());
 
         // When
-        Optional<Mcp> found = mcpRepository.findByName(tenant, saved.name());
+        Optional<McpServer> found = mcpServerRepository.findByName(tenant, saved.name());
 
         // Then
         assertThat(found).isEmpty();
@@ -236,13 +237,13 @@ public abstract class AbstractMcpRepositoryTest {
         String tenant = TestsUtils.randomTenant(this.getClass().getSimpleName());
 
         // When
-        mcpService.ensureDefaultMcpServer(tenant);
+        mcpServerService.ensureDefaultMcpServer(tenant);
 
         // Then
-        String defaultId = IdUtils.fromParts(Mcp.DEFAULT_NAME, tenant);
-        Optional<Mcp> found = mcpRepository.get(tenant, defaultId);
+        String defaultId = IdUtils.fromParts(McpServer.DEFAULT_NAME, tenant);
+        Optional<McpServer> found = mcpServerRepository.get(tenant, defaultId);
         assertThat(found).isPresent();
-        assertThat(found.get().name()).isEqualTo(Mcp.DEFAULT_NAME);
+        assertThat(found.get().name()).isEqualTo(McpServer.DEFAULT_NAME);
         assertThat(found.get().isDefault()).isTrue();
         assertThat(found.get().enabled()).isTrue();
         assertThat(found.get().created()).isNotNull();
@@ -252,19 +253,19 @@ public abstract class AbstractMcpRepositoryTest {
     void givenExistingDefaultServer_whenEnsureDefault_thenIdempotent() {
         // Given
         String tenant = TestsUtils.randomTenant(this.getClass().getSimpleName());
-        mcpService.ensureDefaultMcpServer(tenant);
+        mcpServerService.ensureDefaultMcpServer(tenant);
 
         // When — call again
-        mcpService.ensureDefaultMcpServer(tenant);
+        mcpServerService.ensureDefaultMcpServer(tenant);
 
         // Then — exactly one default server, no duplicate
-        ArrayListTotal<Mcp> results = mcpRepository.list(Pageable.from(1, 100), tenant);
-        long defaultCount = results.stream().filter(Mcp::isDefault).count();
+        ArrayListTotal<McpServer> results = mcpServerRepository.list(Pageable.from(1, 100), tenant);
+        long defaultCount = results.stream().filter(McpServer::isDefault).count();
         assertThat(defaultCount).isEqualTo(1);
     }
 
-    private static Mcp createMcp(String tenantId) {
+    private static McpServer createMcpServer(String tenantId) {
         String id = IdUtils.create();
-        return new Mcp(tenantId, id, "io.kestra.test", "Test MCP " + id, "A test MCP server", null, null,  true, false, false, null, null);
+        return new McpServer(tenantId, id, "io.kestra.test", "Test MCP " + id, "A test MCP server", null, null, true, false, false, null, null);
     }
 }

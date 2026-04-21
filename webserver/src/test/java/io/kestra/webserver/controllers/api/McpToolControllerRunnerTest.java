@@ -6,12 +6,12 @@ import io.kestra.core.models.flows.Flow;
 import io.kestra.core.models.flows.GenericFlow;
 import io.kestra.core.models.flows.Type;
 import io.kestra.core.models.flows.input.StringInput;
-import io.kestra.core.mcp.models.Mcp;
+import io.kestra.core.mcp.models.McpServer;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.repositories.ArrayListTotal;
 import io.kestra.core.repositories.ExecutionRepositoryInterface;
 import io.kestra.core.repositories.FlowRepositoryInterface;
-import io.kestra.core.mcp.repositories.McpRepositoryInterface;
+import io.kestra.core.mcp.repositories.McpServerRepositoryInterface;
 import io.kestra.core.tenant.TenantService;
 import io.kestra.core.utils.CountDownLatchTask;
 import io.kestra.core.utils.IdUtils;
@@ -78,7 +78,7 @@ class McpToolControllerRunnerTest {
     ReactorHttpClient client;
 
     @Inject
-    McpRepositoryInterface mcpRepository;
+    McpServerRepositoryInterface mcpServerRepository;
 
     @Inject
     FlowRepositoryInterface flowRepository;
@@ -234,9 +234,9 @@ class McpToolControllerRunnerTest {
 
     private String saveServer(boolean enabled, String systemPrompt) {
         String serverName = "server-" + IdUtils.create();
-        Mcp server = new Mcp(TenantService.MAIN_TENANT, null, serverName, null,
+        McpServer mcpServer = new McpServer(TenantService.MAIN_TENANT, null, serverName, null,
             systemPrompt, null, null, enabled,  false, false, null, null);
-        return mcpRepository.save(null, server).id();
+        return mcpServerRepository.save(null, mcpServer).id();
     }
 
     private String serverUrl(String serverName) {

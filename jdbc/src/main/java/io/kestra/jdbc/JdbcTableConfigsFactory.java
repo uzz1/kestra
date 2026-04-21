@@ -5,7 +5,7 @@ import io.kestra.core.models.Setting;
 import io.kestra.core.models.dashboards.Dashboard;
 import io.kestra.core.models.executions.Execution;
 import io.kestra.core.models.executions.LogEntry;
-import io.kestra.core.mcp.models.Mcp;
+import io.kestra.core.mcp.models.McpServer;
 import io.kestra.core.mcp.models.McpSession;
 import io.kestra.core.models.executions.MetricEntry;
 import io.kestra.core.models.executions.TaskOutput;
@@ -152,7 +152,7 @@ public class JdbcTableConfigsFactory {
     @Bean
     @Named("mcp")
     public InstantiableJdbcTableConfig mcp() {
-        return new InstantiableJdbcTableConfig("mcp", Mcp.class, "mcp");
+        return new InstantiableJdbcTableConfig("mcp", McpServer.class, "mcp");
     }
 
     @Bean

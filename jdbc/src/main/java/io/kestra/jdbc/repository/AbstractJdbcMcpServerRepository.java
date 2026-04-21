@@ -8,11 +8,11 @@ import org.jooq.Record;
 import org.jooq.impl.DSL;
 
 import io.kestra.core.events.CrudEvent;
-import io.kestra.core.mcp.models.Mcp;
+import io.kestra.core.mcp.models.McpServer;
 import io.kestra.core.queues.BroadcastQueueInterface;
 import io.kestra.core.queues.QueueException;
 import io.kestra.core.repositories.ArrayListTotal;
-import io.kestra.core.mcp.repositories.McpRepositoryInterface;
+import io.kestra.core.mcp.repositories.McpServerRepositoryInterface;
 
 import io.micronaut.context.event.ApplicationEventPublisher;
 import io.micronaut.data.model.Pageable;
@@ -20,20 +20,20 @@ import lombok.extern.slf4j.Slf4j;
 
 
 @Slf4j
-public abstract class AbstractJdbcMcpRepository extends AbstractJdbcCrudRepository<Mcp> implements McpRepositoryInterface {
-    private final ApplicationEventPublisher<CrudEvent<Mcp>> eventPublisher;
-    private final BroadcastQueueInterface<Mcp> mcpQueue;
+public abstract class AbstractJdbcMcpServerRepository extends AbstractJdbcCrudRepository<McpServer> implements McpServerRepositoryInterface {
+    private final ApplicationEventPublisher<CrudEvent<McpServer>> eventPublisher;
+    private final BroadcastQueueInterface<McpServer> mcpQueue;
 
-    public AbstractJdbcMcpRepository(io.kestra.jdbc.AbstractJdbcRepository<Mcp> jdbcRepository,
-        ApplicationEventPublisher<CrudEvent<Mcp>> eventPublisher,
-        BroadcastQueueInterface<Mcp> mcpQueue) {
+    public AbstractJdbcMcpServerRepository(io.kestra.jdbc.AbstractJdbcRepository<McpServer> jdbcRepository,
+        ApplicationEventPublisher<CrudEvent<McpServer>> eventPublisher,
+        BroadcastQueueInterface<McpServer> mcpQueue) {
         super(jdbcRepository);
         this.eventPublisher = eventPublisher;
         this.mcpQueue = mcpQueue;
     }
 
     @Override
-    public Optional<Mcp> get(String tenantId, String id) {
+    public Optional<McpServer> get(String tenantId, String id) {
         return jdbcRepository
             .getDslContextWrapper()
             .transactionResult(configuration -> {
@@ -49,7 +49,7 @@ public abstract class AbstractJdbcMcpRepository extends AbstractJdbcCrudReposito
     }
 
     @Override
-    public Optional<Mcp> findByName(String tenantId, String name) {
+    public Optional<McpServer> findByName(String tenantId, String name) {
         return jdbcRepository
             .getDslContextWrapper()
             .transactionResult(configuration -> {
@@ -65,31 +65,31 @@ public abstract class AbstractJdbcMcpRepository extends AbstractJdbcCrudReposito
     }
 
     @Override
-    public ArrayListTotal<Mcp> list(Pageable pageable, String tenantId) {
+    public ArrayListTotal<McpServer> list(Pageable pageable, String tenantId) {
         return findPage(pageable, tenantId, DSL.noCondition());
     }
 
     @Override
-    public Mcp save(Mcp previousMcp, Mcp mcp) {
-        if (previousMcp != null && previousMcp.equals(mcp)) {
-            return previousMcp;
+    public McpServer save(McpServer previousMcpServer, McpServer mcpServer) {
+        if (previousMcpServer != null && previousMcpServer.equals(mcpServer)) {
+            return previousMcpServer;
         }
 
-        Mcp toSave;
-        if (previousMcp == null) {
-            toSave = new Mcp(mcp.tenantId(), mcp.id(),
-                mcp.name(), mcp.description(), mcp.systemPrompt(), mcp.serverType(), mcp.authType(),
-                mcp.enabled(), mcp.isDefault(), mcp.deleted(),
+        McpServer toSave;
+        if (previousMcpServer == null) {
+            toSave = new McpServer(mcpServer.tenantId(), mcpServer.id(),
+                mcpServer.name(), mcpServer.description(), mcpServer.systemPrompt(), mcpServer.serverType(), mcpServer.authType(),
+                mcpServer.enabled(), mcpServer.isDefault(), mcpServer.deleted(),
                 Instant.now(), Instant.now());
         } else {
-            toSave = new Mcp(mcp.tenantId(), mcp.id(),
-                mcp.name(), mcp.description(), mcp.systemPrompt(), mcp.serverType(), mcp.authType(),
-                mcp.enabled(), mcp.isDefault(), mcp.deleted(),
-                previousMcp.created(), Instant.now());
+            toSave = new McpServer(mcpServer.tenantId(), mcpServer.id(),
+                mcpServer.name(), mcpServer.description(), mcpServer.systemPrompt(), mcpServer.serverType(), mcpServer.authType(),
+                mcpServer.enabled(), mcpServer.isDefault(), mcpServer.deleted(),
+                previousMcpServer.created(), Instant.now());
         }
 
         this.jdbcRepository.persist(toSave);
-        this.eventPublisher.publishEvent(CrudEvent.of(previousMcp, toSave));
+        this.eventPublisher.publishEvent(CrudEvent.of(previousMcpServer, toSave));
         try {
             this.mcpQueue.emit(toSave);
         } catch (QueueException e) {
@@ -100,15 +100,15 @@ public abstract class AbstractJdbcMcpRepository extends AbstractJdbcCrudReposito
     }
 
     @Override
-    public Optional<Mcp> delete(String tenantId, String id) {
-        Optional<Mcp> mcp = this.get(tenantId, id);
-        if (mcp.isEmpty()) {
+    public Optional<McpServer> delete(String tenantId, String id) {
+        Optional<McpServer> mcpServer = this.get(tenantId, id);
+        if (mcpServer.isEmpty()) {
             return Optional.empty();
         }
 
-        Mcp deleted = mcp.get().toDeleted();
+        McpServer deleted = mcpServer.get().toDeleted();
         this.jdbcRepository.persist(deleted);
-        this.eventPublisher.publishEvent(CrudEvent.delete(mcp.get()));
+        this.eventPublisher.publishEvent(CrudEvent.delete(mcpServer.get()));
         try {
             this.mcpQueue.emit(deleted);
         } catch (QueueException e) {

@@ -1,7 +1,7 @@
 package io.kestra.webserver.controllers.api;
 
-import io.kestra.core.mcp.models.Mcp;
-import io.kestra.core.mcp.repositories.McpRepositoryInterface;
+import io.kestra.core.mcp.models.McpServer;
+import io.kestra.core.mcp.repositories.McpServerRepositoryInterface;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -24,19 +24,19 @@ public class McpToolController {
     private final McpServerHandlerTransport handlerRegistry;
     private final TenantService tenantService;
     private final McpSessionFactory sessionFactory;
-    private final McpRepositoryInterface mcpRepository;
+    private final McpServerRepositoryInterface mcpServerRepository;
 
     @Inject
     public McpToolController(
         McpServerHandlerTransport handlerRegistry,
         TenantService tenantService,
         McpSessionFactory sessionFactory,
-        McpRepositoryInterface mcpRepository
+        McpServerRepositoryInterface mcpServerRepository
     ) {
         this.handlerRegistry = handlerRegistry;
         this.tenantService = tenantService;
         this.sessionFactory = sessionFactory;
-        this.mcpRepository = mcpRepository;
+        this.mcpServerRepository = mcpServerRepository;
     }
 
     @Get("/{id}/sse")
@@ -69,7 +69,7 @@ public class McpToolController {
 
         String tenantId = tenantService.resolveTenant();
 
-        Optional<Mcp> mcpServer = mcpRepository.get(tenantId, id);
+        Optional<McpServer> mcpServer = mcpServerRepository.get(tenantId, id);
         if (mcpServer.isEmpty()) {
             return Mono.just(HttpResponse.notFound());
         }

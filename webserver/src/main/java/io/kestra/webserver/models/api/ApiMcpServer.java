@@ -1,6 +1,6 @@
 package io.kestra.webserver.models.api;
 
-import io.kestra.core.mcp.models.Mcp;
+import io.kestra.core.mcp.models.McpServer;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -10,11 +10,11 @@ import java.time.Instant;
 /**
  * API DTO for MCP server creation, update, and retrieval.
  * <p>
- * Decouples the public API contract from the internal {@link Mcp} domain object.
+ * Decouples the public API contract from the internal {@link McpServer} domain object.
  * Read-only fields ({@code id}, {@code isDefault}, {@code created}, {@code updated}) are
  * populated in responses and ignored in request bodies.
  */
-public record ApiMcp(
+public record ApiMcpServer(
     @Schema(description = "Unique identifier of the MCP server, derived from its name.", accessMode = Schema.AccessMode.READ_ONLY)
     String id,
 
@@ -29,10 +29,10 @@ public record ApiMcp(
     String systemPrompt,
 
     @Schema(description = "Visibility of the server.")
-    Mcp.ServerType serverType,
+    McpServer.ServerType serverType,
 
     @Schema(description = "Authentication type for private servers.")
-    Mcp.AuthType authType,
+    McpServer.AuthType authType,
 
     @Schema(description = "Whether the MCP server is enabled.")
     boolean enabled,
@@ -47,23 +47,23 @@ public record ApiMcp(
     Instant updated
 ) {
     /**
-     * Creates an {@link ApiMcp} response DTO from a domain {@link Mcp}.
+     * Creates an {@link ApiMcpServer} response DTO from a domain {@link McpServer}.
      *
-     * @param mcp the domain object
+     * @param mcpServer the domain object
      * @return the corresponding API DTO
      */
-    public static ApiMcp from(final Mcp mcp) {
-        return new ApiMcp(
-            mcp.id(),
-            mcp.name(),
-            mcp.description(),
-            mcp.systemPrompt(),
-            mcp.serverType(),
-            mcp.authType(),
-            mcp.enabled(),
-            mcp.isDefault(),
-            mcp.created(),
-            mcp.updated()
+    public static ApiMcpServer from(final McpServer mcpServer) {
+        return new ApiMcpServer(
+            mcpServer.id(),
+            mcpServer.name(),
+            mcpServer.description(),
+            mcpServer.systemPrompt(),
+            mcpServer.serverType(),
+            mcpServer.authType(),
+            mcpServer.enabled(),
+            mcpServer.isDefault(),
+            mcpServer.created(),
+            mcpServer.updated()
         );
     }
 }

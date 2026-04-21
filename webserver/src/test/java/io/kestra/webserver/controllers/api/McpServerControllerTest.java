@@ -6,11 +6,11 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import io.kestra.core.junit.annotations.KestraTest;
-import io.kestra.core.mcp.models.Mcp;
-import io.kestra.core.mcp.services.McpService;
+import io.kestra.core.mcp.models.McpServer;
+import io.kestra.core.mcp.services.McpServerService;
 import io.kestra.core.tenant.TenantService;
 import io.kestra.core.utils.IdUtils;
-import io.kestra.webserver.models.api.ApiMcp;
+import io.kestra.webserver.models.api.ApiMcpServerServer;
 import io.kestra.webserver.responses.PagedResults;
 
 import io.micronaut.core.type.Argument;
@@ -25,7 +25,7 @@ import static io.micronaut.http.HttpRequest.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @KestraTest
-class McpControllerTest {
+class McpServerControllerTest {
 
     private static final String MCP_PATH = "/api/v1/main/mcp";
 
@@ -34,15 +34,15 @@ class McpControllerTest {
     ReactorHttpClient client;
 
     @Inject
-    McpService mcpService;
+    McpServerService mcpService;
 
     @Test
     void givenValidMcp_whenCreate_thenMcpIsCreated() {
         // Given
-        ApiMcp mcp = buildMcp(IdUtils.create());
+        ApiMcpServer mcp = buildMcp(IdUtils.create());
 
         // When
-        ApiMcp created = client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcp.class);
+        ApiMcpServer created = client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcpServer.class);
 
         // Then
         assertThat(created).isNotNull();
@@ -55,13 +55,13 @@ class McpControllerTest {
     @Test
     void givenMcpAlreadyExists_whenCreateWithSameName_thenConflictReturned() {
         // Given
-        ApiMcp mcp = buildMcp(IdUtils.create());
-        client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcp.class);
+        ApiMcpServer mcp = buildMcp(IdUtils.create());
+        client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcpServer.class);
 
         // When / Then — same name → same derived id → conflict
         HttpClientResponseException e = Assertions.assertThrows(
             HttpClientResponseException.class,
-            () -> client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcp.class)
+            () -> client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcpServer.class)
         );
         assertThat(e.getStatus().getCode()).isEqualTo(HttpStatus.CONFLICT.getCode());
     }
@@ -69,12 +69,12 @@ class McpControllerTest {
     @Test
     void givenMcpWithMissingRequiredFields_whenCreate_thenValidationErrorReturned() {
         // Given — null name violates @NotBlank/@NotNull
-        ApiMcp mcp = new ApiMcp(null, null, null, null, null, null, true, false, null, null);
+        ApiMcpServer mcp = new ApiMcpServer(null, null, null, null, null, null, true, false, null, null);
 
         // When / Then
         HttpClientResponseException e = Assertions.assertThrows(
             HttpClientResponseException.class,
-            () -> client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcp.class)
+            () -> client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcpServer.class)
         );
         assertThat(e.getStatus().getCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY.getCode());
     }
@@ -82,11 +82,11 @@ class McpControllerTest {
     @Test
     void givenExistingMcp_whenGet_thenMcpIsReturned() {
         // Given
-        ApiMcp mcp = buildMcp(IdUtils.create());
-        ApiMcp created = client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcp.class);
+        ApiMcpServer mcp = buildMcp(IdUtils.create());
+        ApiMcpServer created = client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcpServer.class);
 
         // When
-        ApiMcp retrieved = client.toBlocking().retrieve(GET(MCP_PATH + "/" + created.id()), ApiMcp.class);
+        ApiMcpServer retrieved = client.toBlocking().retrieve(GET(MCP_PATH + "/" + created.id()), ApiMcpServer.class);
 
         // Then
         assertThat(retrieved).isNotNull();
@@ -102,7 +102,7 @@ class McpControllerTest {
         // When / Then
         HttpClientResponseException e = Assertions.assertThrows(
             HttpClientResponseException.class,
-            () -> client.toBlocking().exchange(GET(MCP_PATH + "/" + nonExistentId), ApiMcp.class)
+            () -> client.toBlocking().exchange(GET(MCP_PATH + "/" + nonExistentId), ApiMcpServer.class)
         );
         assertThat(e.getStatus().getCode()).isEqualTo(HttpStatus.NOT_FOUND.getCode());
     }
@@ -111,34 +111,34 @@ class McpControllerTest {
     @SuppressWarnings("unchecked")
     void givenMultipleMcps_whenList_thenPagedResultsReturned() {
         // Given
-        ApiMcp mcpOne = buildMcp(IdUtils.create());
-        ApiMcp mcpTwo = buildMcp(IdUtils.create());
-        ApiMcp createdOne = client.toBlocking().retrieve(POST(MCP_PATH, mcpOne), ApiMcp.class);
-        ApiMcp createdTwo = client.toBlocking().retrieve(POST(MCP_PATH, mcpTwo), ApiMcp.class);
+        ApiMcpServer mcpOne = buildMcp(IdUtils.create());
+        ApiMcpServer mcpTwo = buildMcp(IdUtils.create());
+        ApiMcpServer createdOne = client.toBlocking().retrieve(POST(MCP_PATH, mcpOne), ApiMcpServer.class);
+        ApiMcpServer createdTwo = client.toBlocking().retrieve(POST(MCP_PATH, mcpTwo), ApiMcpServer.class);
 
         // When
-        PagedResults<ApiMcp> results = client.toBlocking().retrieve(
+        PagedResults<ApiMcpServer> results = client.toBlocking().retrieve(
             GET(MCP_PATH + "?page=1&size=100"),
-            Argument.of(PagedResults.class, ApiMcp.class)
+            Argument.of(PagedResults.class, ApiMcpServer.class)
         );
 
         // Then
         assertThat(results).isNotNull();
         assertThat(results.getTotal()).isGreaterThanOrEqualTo(2);
-        List<String> ids = results.getResults().stream().map(ApiMcp::id).toList();
+        List<String> ids = results.getResults().stream().map(ApiMcpServer::id).toList();
         assertThat(ids).contains(createdOne.id(), createdTwo.id());
     }
 
     @Test
     void givenExistingMcp_whenUpdate_thenMcpIsUpdated() {
         // Given
-        ApiMcp mcp = buildMcp(IdUtils.create());
-        ApiMcp created = client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcp.class);
-        ApiMcp update = new ApiMcp(null, "Updated Name", created.description(),
+        ApiMcpServer mcp = buildMcp(IdUtils.create());
+        ApiMcpServer created = client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcpServer.class);
+        ApiMcpServer update = new ApiMcpServer(null, "Updated Name", created.description(),
             null, null, null, false, false, null, null);
 
         // When
-        ApiMcp result = client.toBlocking().retrieve(PUT(MCP_PATH + "/" + created.id(), update), ApiMcp.class);
+        ApiMcpServer result = client.toBlocking().retrieve(PUT(MCP_PATH + "/" + created.id(), update), ApiMcpServer.class);
 
         // Then
         assertThat(result).isNotNull();
@@ -150,12 +150,12 @@ class McpControllerTest {
     void givenNonExistingMcp_whenUpdate_thenNotFoundReturned() {
         // Given
         String nonExistentId = IdUtils.create();
-        ApiMcp mcp = buildMcp(IdUtils.create());
+        ApiMcpServer mcp = buildMcp(IdUtils.create());
 
         // When / Then
         HttpClientResponseException e = Assertions.assertThrows(
             HttpClientResponseException.class,
-            () -> client.toBlocking().exchange(PUT(MCP_PATH + "/" + nonExistentId, mcp), ApiMcp.class)
+            () -> client.toBlocking().exchange(PUT(MCP_PATH + "/" + nonExistentId, mcp), ApiMcpServer.class)
         );
         assertThat(e.getStatus().getCode()).isEqualTo(HttpStatus.NOT_FOUND.getCode());
     }
@@ -163,8 +163,8 @@ class McpControllerTest {
     @Test
     void givenExistingMcp_whenDelete_thenNoContentReturned() {
         // Given
-        ApiMcp mcp = buildMcp(IdUtils.create());
-        ApiMcp created = client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcp.class);
+        ApiMcpServer mcp = buildMcp(IdUtils.create());
+        ApiMcpServer created = client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcpServer.class);
 
         // When
         HttpResponse<Void> response = client.toBlocking().exchange(DELETE(MCP_PATH + "/" + created.id()));
@@ -189,13 +189,13 @@ class McpControllerTest {
     @Test
     void givenReservedName_whenCreate_thenValidationErrorReturned() {
         // Given — "default" is a reserved name
-        ApiMcp mcp = new ApiMcp(null, Mcp.DEFAULT_NAME,
+        ApiMcpServer mcp = new ApiMcpServer(null, McpServer.DEFAULT_NAME,
             "A description", null, null, null, true, false, null, null);
 
         // When / Then
         HttpClientResponseException e = Assertions.assertThrows(
             HttpClientResponseException.class,
-            () -> client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcp.class)
+            () -> client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcpServer.class)
         );
         assertThat(e.getStatus().getCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY.getCode());
     }
@@ -203,15 +203,15 @@ class McpControllerTest {
     @Test
     void givenExistingMcp_whenUpdateWithReservedName_thenValidationErrorReturned() {
         // Given
-        ApiMcp mcp = buildMcp(IdUtils.create());
-        ApiMcp created = client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcp.class);
-        ApiMcp renamed = new ApiMcp(null, Mcp.DEFAULT_NAME,
+        ApiMcpServer mcp = buildMcp(IdUtils.create());
+        ApiMcpServer created = client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcpServer.class);
+        ApiMcpServer renamed = new ApiMcpServer(null, McpServer.DEFAULT_NAME,
             created.description(), null, null, null, true, false, null, null);
 
         // When / Then
         HttpClientResponseException e = Assertions.assertThrows(
             HttpClientResponseException.class,
-            () -> client.toBlocking().retrieve(PUT(MCP_PATH + "/" + created.id(), renamed), ApiMcp.class)
+            () -> client.toBlocking().retrieve(PUT(MCP_PATH + "/" + created.id(), renamed), ApiMcpServer.class)
         );
         assertThat(e.getStatus().getCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY.getCode());
     }
@@ -220,7 +220,7 @@ class McpControllerTest {
     void givenDefaultMcp_whenDelete_thenForbiddenReturned() {
         // Given — provision via the service; the API blocks creating "default" directly
         mcpService.ensureDefaultMcpServer(TenantService.MAIN_TENANT);
-        String defaultId = IdUtils.fromParts(Mcp.DEFAULT_NAME, TenantService.MAIN_TENANT);
+        String defaultId = IdUtils.fromParts(McpServer.DEFAULT_NAME, TenantService.MAIN_TENANT);
 
         // When / Then
         HttpClientResponseException e = Assertions.assertThrows(
@@ -233,13 +233,13 @@ class McpControllerTest {
     @Test
     void givenExistingMcp_whenToggle_thenEnabledStateFlipped() {
         // Given
-        ApiMcp mcp = buildMcp(IdUtils.create());
-        ApiMcp created = client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcp.class);
+        ApiMcpServer mcp = buildMcp(IdUtils.create());
+        ApiMcpServer created = client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcpServer.class);
         assertThat(created.enabled()).isTrue();
 
         // When
-        ApiMcp toggled = client.toBlocking().retrieve(
-            PATCH(MCP_PATH + "/" + created.id() + "/toggle", ""), ApiMcp.class);
+        ApiMcpServer toggled = client.toBlocking().retrieve(
+            PATCH(MCP_PATH + "/" + created.id() + "/toggle", ""), ApiMcpServer.class);
 
         // Then
         assertThat(toggled.enabled()).isFalse();
@@ -253,7 +253,7 @@ class McpControllerTest {
         // When / Then
         HttpClientResponseException e = Assertions.assertThrows(
             HttpClientResponseException.class,
-            () -> client.toBlocking().retrieve(PATCH(MCP_PATH + "/" + nonExistentId + "/toggle", ""), ApiMcp.class)
+            () -> client.toBlocking().retrieve(PATCH(MCP_PATH + "/" + nonExistentId + "/toggle", ""), ApiMcpServer.class)
         );
         assertThat(e.getStatus().getCode()).isEqualTo(HttpStatus.NOT_FOUND.getCode());
     }
@@ -261,13 +261,13 @@ class McpControllerTest {
     @Test
     void givenEnterpriseAuthType_whenCreate_thenForbiddenReturned() {
         // Given — API_TOKEN requires EE; OSS edition is active in tests
-        ApiMcp mcp = new ApiMcp(null, "test-mcp-" + IdUtils.create(),
-            "A description", null, null, Mcp.AuthType.API_TOKEN, true, false, null, null);
+        ApiMcpServer mcp = new ApiMcpServer(null, "test-mcp-" + IdUtils.create(),
+            "A description", null, null, McpServer.AuthType.API_TOKEN, true, false, null, null);
 
         // When / Then
         HttpClientResponseException e = Assertions.assertThrows(
             HttpClientResponseException.class,
-            () -> client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcp.class)
+            () -> client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcpServer.class)
         );
         assertThat(e.getStatus().getCode()).isEqualTo(HttpStatus.FORBIDDEN.getCode());
     }
@@ -275,36 +275,36 @@ class McpControllerTest {
     @Test
     void givenBasicAuthType_whenCreate_thenMcpIsCreated() {
         // Given — BASIC is the only auth type permitted in OSS
-        ApiMcp mcp = new ApiMcp(null, "test-mcp-" + IdUtils.create(),
-            "A description", null, null, Mcp.AuthType.BASIC, true, false, null, null);
+        ApiMcpServer mcp = new ApiMcpServer(null, "test-mcp-" + IdUtils.create(),
+            "A description", null, null, McpServer.AuthType.BASIC, true, false, null, null);
 
         // When
-        ApiMcp created = client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcp.class);
+        ApiMcpServer created = client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcpServer.class);
 
         // Then
         assertThat(created).isNotNull();
-        assertThat(created.authType()).isEqualTo(Mcp.AuthType.BASIC);
+        assertThat(created.authType()).isEqualTo(McpServer.AuthType.BASIC);
     }
 
     @Test
     void givenEnterpriseAuthType_whenUpdate_thenForbiddenReturned() {
         // Given — create a valid MCP server first, then try to switch to an EE-only auth type
-        ApiMcp mcp = buildMcp(IdUtils.create());
-        ApiMcp created = client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcp.class);
-        ApiMcp update = new ApiMcp(null, created.name(), created.description(),
-            null, null, Mcp.AuthType.API_TOKEN, true, false, null, null);
+        ApiMcpServer mcp = buildMcp(IdUtils.create());
+        ApiMcpServer created = client.toBlocking().retrieve(POST(MCP_PATH, mcp), ApiMcpServer.class);
+        ApiMcpServer update = new ApiMcpServer(null, created.name(), created.description(),
+            null, null, McpServer.AuthType.API_TOKEN, true, false, null, null);
 
         // When / Then
         HttpClientResponseException e = Assertions.assertThrows(
             HttpClientResponseException.class,
-            () -> client.toBlocking().exchange(PUT(MCP_PATH + "/" + created.id(), update), ApiMcp.class)
+            () -> client.toBlocking().exchange(PUT(MCP_PATH + "/" + created.id(), update), ApiMcpServer.class)
         );
         assertThat(e.getStatus().getCode()).isEqualTo(HttpStatus.FORBIDDEN.getCode());
     }
 
-    /** Builds a valid {@link ApiMcp} request payload with a unique name. */
-    private static ApiMcp buildMcp(String uniqueSuffix) {
-        return new ApiMcp(null, "test-mcp-" + uniqueSuffix,
+    /** Builds a valid {@link ApiMcpServer} request payload with a unique name. */
+    private static ApiMcpServer buildMcp(String uniqueSuffix) {
+        return new ApiMcpServer(null, "test-mcp-" + uniqueSuffix,
             "A test description", null, null, null, true, false, null, null);
     }
 }

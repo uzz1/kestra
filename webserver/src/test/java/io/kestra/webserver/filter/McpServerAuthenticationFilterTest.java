@@ -1,8 +1,8 @@
 package io.kestra.webserver.filter;
 
 import io.kestra.core.junit.annotations.KestraTest;
-import io.kestra.core.mcp.models.Mcp;
-import io.kestra.core.mcp.repositories.McpRepositoryInterface;
+import io.kestra.core.mcp.models.McpServer;
+import io.kestra.core.mcp.repositories.McpServerRepositoryInterface;
 import io.kestra.core.tenant.TenantService;
 import io.kestra.core.utils.IdUtils;
 import io.kestra.webserver.services.BasicAuthService;
@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @KestraTest
-class McpAuthenticationFilterTest {
+class McpServerAuthenticationFilterTest {
 
     private static final String MCP_PATH = "/api/v1/main/mcp";
 
@@ -53,7 +53,7 @@ class McpAuthenticationFilterTest {
     private ReactorHttpClient client;
 
     @Inject
-    private McpRepositoryInterface mcpRepository;
+    private McpServerRepositoryInterface mcpServerRepository;
 
     @Inject
     private BasicAuthService.BasicAuthConfiguration basicAuthConfiguration;
@@ -71,7 +71,7 @@ class McpAuthenticationFilterTest {
     @Test
     void givenPrivateServer_whenRequestWithNoCredentials_thenUnauthorized() {
         // Given
-        String serverId = saveServer(true, Mcp.ServerType.PRIVATE);
+        String serverId = saveServer(true, McpServer.ServerType.PRIVATE);
 
         // When / Then
         HttpClientResponseException e = assertThrows(
@@ -85,7 +85,7 @@ class McpAuthenticationFilterTest {
     @Test
     void givenPrivateServer_whenRequestWithValidCredentials_thenAllowedThrough() {
         // Given
-        String serverId = saveServer(true, Mcp.ServerType.PRIVATE);
+        String serverId = saveServer(true, McpServer.ServerType.PRIVATE);
 
         // When — valid credentials clear the auth gate; MCP responds with the initialize result
         HttpResponse<?> response = client.toBlocking().exchange(
@@ -101,7 +101,7 @@ class McpAuthenticationFilterTest {
     @Test
     void givenPrivateServer_whenRequestWithWrongCredentials_thenUnauthorized() {
         // Given
-        String serverId = saveServer(true, Mcp.ServerType.PRIVATE);
+        String serverId = saveServer(true, McpServer.ServerType.PRIVATE);
 
         // When / Then
         HttpClientResponseException e = assertThrows(
@@ -116,7 +116,7 @@ class McpAuthenticationFilterTest {
     @Test
     void givenPublicServer_whenRequestWithNoCredentials_thenAllowedThrough() {
         // Given
-        String serverId = saveServer(true, Mcp.ServerType.PUBLIC);
+        String serverId = saveServer(true, McpServer.ServerType.PUBLIC);
 
         // When
         HttpResponse<?> response = client.toBlocking().exchange(
@@ -130,7 +130,7 @@ class McpAuthenticationFilterTest {
     @Test
     void givenDisabledPrivateServer_whenRequestWithNoCredentials_thenUnauthorized() {
         // Given
-        String serverId = saveServer(false, Mcp.ServerType.PRIVATE);
+        String serverId = saveServer(false, McpServer.ServerType.PRIVATE);
 
         // When / Then
         HttpClientResponseException e = assertThrows(
@@ -143,7 +143,7 @@ class McpAuthenticationFilterTest {
     @Test
     void givenDisabledPrivateServer_whenRequestWithValidCredentials_thenServiceUnavailable() {
         // Given — auth passes but the controller rejects because the server is disabled
-        String serverId = saveServer(false, Mcp.ServerType.PRIVATE);
+        String serverId = saveServer(false, McpServer.ServerType.PRIVATE);
 
         // When / Then
         HttpClientResponseException e = assertThrows(
@@ -159,7 +159,7 @@ class McpAuthenticationFilterTest {
     @Test
     void givenDisabledPublicServer_whenRequestWithNoCredentials_thenServiceUnavailable() {
         // Given
-        String serverId = saveServer(false, Mcp.ServerType.PUBLIC);
+        String serverId = saveServer(false, McpServer.ServerType.PUBLIC);
 
         // When / Then
         HttpClientResponseException e = assertThrows(
@@ -185,15 +185,15 @@ class McpAuthenticationFilterTest {
     @Test
     void givenPublicServer_whenServerTypeChangedToPrivate_thenAuthRequiredAfterCacheUpdate() throws InterruptedException {
         // Given
-        String serverId = saveServer(true, Mcp.ServerType.PUBLIC);
+        String serverId = saveServer(true, McpServer.ServerType.PUBLIC);
         client.toBlocking().exchange(mcpPost(serverId, INITIALIZE_REQUEST), Map.class);
 
         // When
-        Mcp existing = mcpRepository.get(TenantService.MAIN_TENANT, serverId).orElseThrow();
-        Mcp updated = new Mcp(existing.tenantId(), existing.id(), existing.name(), existing.description(),
-            existing.systemPrompt(), Mcp.ServerType.PRIVATE, existing.authType(),
+        McpServer existing = mcpServerRepository.get(TenantService.MAIN_TENANT, serverId).orElseThrow();
+        McpServer updated = new McpServer(existing.tenantId(), existing.id(), existing.name(), existing.description(),
+            existing.systemPrompt(), McpServer.ServerType.PRIVATE, existing.authType(),
             existing.enabled(), existing.isDefault(), existing.deleted(), existing.created(), existing.updated());
-        mcpRepository.save(existing, updated);
+        mcpServerRepository.save(existing, updated);
 
         // Then
         pollUntilStatus(mcpPost(serverId, INITIALIZE_REQUEST), HttpStatus.UNAUTHORIZED.getCode());
@@ -202,7 +202,7 @@ class McpAuthenticationFilterTest {
     @Test
     void givenPrivateServer_whenServerDeleted_thenRequestPassesThroughAfterCacheInvalidation() throws InterruptedException {
         // Given
-        String serverId = saveServer(true, Mcp.ServerType.PRIVATE);
+        String serverId = saveServer(true, McpServer.ServerType.PRIVATE);
         client.toBlocking().exchange(
             mcpPost(serverId, INITIALIZE_REQUEST)
                 .basicAuth(basicAuthConfiguration.getUsername(), basicAuthConfiguration.getPassword()),
@@ -210,7 +210,7 @@ class McpAuthenticationFilterTest {
         );
 
         // When
-        mcpRepository.delete(TenantService.MAIN_TENANT, serverId);
+        mcpServerRepository.delete(TenantService.MAIN_TENANT, serverId);
 
         // Then
         pollUntilStatus(
@@ -223,15 +223,15 @@ class McpAuthenticationFilterTest {
     @Test
     void givenPublicServer_whenServerDisabled_thenServiceUnavailableWithoutAuthAfterCacheUpdate() throws InterruptedException {
         // Given
-        String serverId = saveServer(true, Mcp.ServerType.PUBLIC);
+        String serverId = saveServer(true, McpServer.ServerType.PUBLIC);
         client.toBlocking().exchange(mcpPost(serverId, INITIALIZE_REQUEST), Map.class);
 
         // When
-        Mcp existing = mcpRepository.get(TenantService.MAIN_TENANT, serverId).orElseThrow();
-        Mcp disabled = new Mcp(existing.tenantId(), existing.id(), existing.name(), existing.description(),
+        McpServer existing = mcpServerRepository.get(TenantService.MAIN_TENANT, serverId).orElseThrow();
+        McpServer disabled = new McpServer(existing.tenantId(), existing.id(), existing.name(), existing.description(),
             existing.systemPrompt(), existing.serverType(), existing.authType(),
             false, existing.isDefault(), existing.deleted(), existing.created(), existing.updated());
-        mcpRepository.save(existing, disabled);
+        mcpServerRepository.save(existing, disabled);
 
         // Then
         pollUntilStatus(mcpPost(serverId, INITIALIZE_REQUEST), HttpStatus.SERVICE_UNAVAILABLE.getCode());
@@ -254,13 +254,13 @@ class McpAuthenticationFilterTest {
         assertThat(actual).as("cache-invalidation did not propagate within 5s").isEqualTo(expectedStatus);
     }
 
-    private String saveServer(boolean enabled, Mcp.ServerType serverType) {
+    private String saveServer(boolean enabled, McpServer.ServerType serverType) {
         String name = "server-" + IdUtils.create();
-        Mcp server = new Mcp(
+        McpServer mcpServer = new McpServer(
             TenantService.MAIN_TENANT, null, name, "A test MCP server",
-            null, serverType, Mcp.AuthType.BASIC, enabled, false, false, null, null
+            null, serverType, McpServer.AuthType.BASIC, enabled, false, false, null, null
         );
-        return mcpRepository.save(null, server).id();
+        return mcpServerRepository.save(null, mcpServer).id();
     }
 
     private MutableHttpRequest<String> mcpPost(String serverId, McpSchema.JSONRPCMessage message) {

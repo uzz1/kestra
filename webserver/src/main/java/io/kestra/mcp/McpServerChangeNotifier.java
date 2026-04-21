@@ -1,6 +1,6 @@
 package io.kestra.mcp;
 
-import io.kestra.core.mcp.models.Mcp;
+import io.kestra.core.mcp.models.McpServer;
 import io.kestra.core.models.flows.FlowInterface;
 import io.kestra.core.models.flows.GenericFlow;
 import io.kestra.core.queues.BroadcastQueueInterface;
@@ -22,19 +22,19 @@ import static io.kestra.plugin.core.trigger.McpToolTrigger.DEFAULT_SERVER_ID;
 
 @Context
 @Slf4j
-public class McpChangeNotifier {
+public class McpServerChangeNotifier {
     private final McpServerHandlerTransport mcpServerHandlerTransport;
     private final BroadcastQueueInterface<FlowInterface> flowQueue;
-    private final BroadcastQueueInterface<Mcp> mcpQueue;
+    private final BroadcastQueueInterface<McpServer> mcpQueue;
 
     private QueueSubscriber<FlowInterface> flowSubscriber;
-    private QueueSubscriber<Mcp> mcpSubscriber;
+    private QueueSubscriber<McpServer> mcpSubscriber;
 
     @Inject
-    public McpChangeNotifier(
+    public McpServerChangeNotifier(
         McpServerHandlerTransport mcpServerHandlerTransport,
         BroadcastQueueInterface<FlowInterface> flowQueue,
-        BroadcastQueueInterface<Mcp> mcpQueue
+        BroadcastQueueInterface<McpServer> mcpQueue
     ) {
         this.mcpServerHandlerTransport = mcpServerHandlerTransport;
         this.flowQueue = flowQueue;
@@ -87,20 +87,20 @@ public class McpChangeNotifier {
         }
     }
 
-    private void handleMcpChange(Mcp mcp) {
-        log.debug("MCP server {} changed; evicting cached instance and notifying sessions", mcp.id());
+    private void handleMcpChange(McpServer mcpServer) {
+        log.debug("MCP server {} changed; evicting cached instance and notifying sessions", mcpServer.id());
 
-        if (!mcp.deleted() && mcp.enabled()) {
-            log.debug("No action needed for server tenantId: {}, serverId: {} as it is not deleted or disabled", mcp.tenantId(), mcp.id());
+        if (!mcpServer.deleted() && mcpServer.enabled()) {
+            log.debug("No action needed for server tenantId: {}, serverId: {} as it is not deleted or disabled", mcpServer.tenantId(), mcpServer.id());
             return;
         }
 
-        mcpServerHandlerTransport.evictAndNotify(mcp)
-            .doOnError(e -> log.error("Failed to evict MCP server {}: {}", mcp.id(), e.getMessage()))
+        mcpServerHandlerTransport.evictAndNotify(mcpServer)
+            .doOnError(e -> log.error("Failed to evict MCP server {}: {}", mcpServer.id(), e.getMessage()))
             .onErrorComplete()
             .subscribe();
     }
-    
+
     private Set<String> extractMcpServerIds(FlowInterface flow) {
         if (!(flow instanceof GenericFlow genericFlow)) {
             return Set.of();

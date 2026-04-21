@@ -3,11 +3,11 @@ package io.kestra.webserver.controllers.api;
 import io.kestra.core.models.flows.Flow;
 import io.kestra.core.models.flows.FlowInterface;
 import io.kestra.core.models.flows.GenericFlow;
-import io.kestra.core.mcp.models.Mcp;
+import io.kestra.core.mcp.models.McpServer;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.queues.BroadcastQueueInterface;
 import io.kestra.core.repositories.FlowRepositoryInterface;
-import io.kestra.core.mcp.repositories.McpRepositoryInterface;
+import io.kestra.core.mcp.repositories.McpServerRepositoryInterface;
 import io.kestra.core.tenant.TenantService;
 import io.kestra.core.utils.IdUtils;
 import io.kestra.core.junit.annotations.KestraTest;
@@ -80,7 +80,7 @@ class McpToolControllerTest {
     ReactorSseClient sseClient;
 
     @Inject
-    McpRepositoryInterface mcpRepository;
+    McpServerRepositoryInterface mcpServerRepository;
 
     @Inject
     FlowRepositoryInterface flowRepository;
@@ -454,9 +454,9 @@ class McpToolControllerTest {
     /** Saves an MCP server record directly to the repository and returns its name. */
     private String saveServer(boolean enabled, String systemPrompt) {
         String serverId = "server-" + IdUtils.create();
-        Mcp server = new Mcp(TenantService.MAIN_TENANT, null, serverId,
+        McpServer mcpServer = new McpServer(TenantService.MAIN_TENANT, null, serverId,
             "A test MCP server", systemPrompt, null, null, enabled,  false, false, null, null);
-        return mcpRepository.save(null, server).id();
+        return mcpServerRepository.save(null, mcpServer).id();
     }
 
     /** Full URL for the MCP Streamable HTTP transport endpoint. */

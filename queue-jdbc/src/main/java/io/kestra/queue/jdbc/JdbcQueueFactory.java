@@ -1,7 +1,7 @@
 package io.kestra.queue.jdbc;
 
 import io.kestra.core.executor.command.ExecutionCommand;
-import io.kestra.core.mcp.models.Mcp;
+import io.kestra.core.mcp.models.McpServer;
 import io.kestra.core.models.executions.Execution;
 import io.kestra.core.mcp.models.McpSession;
 import io.kestra.core.models.executions.ExecutionKilled;
@@ -179,9 +179,9 @@ public class JdbcQueueFactory implements QueueFactoryInterface<JdbcDependencies>
 
     @QueueBean
     @Override
-    public BroadcastQueueInterface<Mcp> mcpQueue(JdbcDependencies dependencies) {
+    public BroadcastQueueInterface<McpServer> mcpQueue(JdbcDependencies dependencies) {
         return new JdbcBroadcastQueue<>(
-            Mcp.class, dependencies.queueService(), dependencies.jdbcQueueClient(), dependencies.executorsUtils(), dependencies.metricRegistry(),
+            McpServer.class, dependencies.queueService(), dependencies.jdbcQueueClient(), dependencies.executorsUtils(), dependencies.metricRegistry(),
             dependencies.ignoreExecutionService()
         );
     }
