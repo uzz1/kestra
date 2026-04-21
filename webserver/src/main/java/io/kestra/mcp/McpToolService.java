@@ -4,6 +4,7 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import io.kestra.core.events.CrudEvent;
 import io.kestra.core.events.CrudEventType;
+import io.kestra.core.models.Label;
 import io.kestra.core.models.executions.Execution;
 import io.kestra.core.models.flows.Flow;
 import io.kestra.core.models.flows.FlowId;
@@ -107,7 +108,8 @@ public class McpToolService {
                 .filter(entry -> !defaultsInputs.contains(entry.getKey()))
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
 
-            return runFlowForMcpTask(flow, input, additionalInputs, toolTrigger)
+            KestraMcpTransportContext context = (KestraMcpTransportContext) exchange.transportContext();
+            return runFlowForMcpTask(flow, input, additionalInputs, toolTrigger, context)
                 .map(execution -> McpSchema.CallToolResult.builder()
                     .structuredContent(execution.getOutputs() != null && execution.getState().isSuccess() ? execution.getOutputs() : Map.of())
                     .isError(!execution.getState().isSuccess())
@@ -120,9 +122,14 @@ public class McpToolService {
         Flow flow,
         Map<String, Object> input,
         Map<String, Object> additionalInputs,
-        McpToolTrigger toolTrigger
+        McpToolTrigger toolTrigger,
+        KestraMcpTransportContext context
     ) {
-        Execution execution = toolTrigger.evaluate(flow, input, additionalInputs);
+        Execution execution = toolTrigger.evaluate(flow, input, additionalInputs, Label.from(Map.of(
+            Label.FROM, "mcp",
+            Label.MCP_SERVER_ID, context.getServerId(),
+            Label.MCP_SESSION_ID, context.getSessionId()
+        )));
 
         try {
             executionQueue.emit(execution);

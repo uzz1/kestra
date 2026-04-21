@@ -1,11 +1,15 @@
 package io.kestra.webserver.controllers.api;
 
+import io.kestra.core.models.Label;
+import io.kestra.core.models.executions.Execution;
 import io.kestra.core.models.flows.Flow;
 import io.kestra.core.models.flows.GenericFlow;
 import io.kestra.core.models.flows.Type;
 import io.kestra.core.models.flows.input.StringInput;
 import io.kestra.core.mcp.models.Mcp;
 import io.kestra.core.models.property.Property;
+import io.kestra.core.repositories.ArrayListTotal;
+import io.kestra.core.repositories.ExecutionRepositoryInterface;
 import io.kestra.core.repositories.FlowRepositoryInterface;
 import io.kestra.core.mcp.repositories.McpRepositoryInterface;
 import io.kestra.core.tenant.TenantService;
@@ -14,6 +18,7 @@ import io.kestra.core.utils.IdUtils;
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.plugin.core.execution.Fail;
 import io.kestra.plugin.core.trigger.McpToolTrigger;
+import io.micronaut.data.model.Pageable;
 import io.micronaut.http.*;
 import io.micronaut.http.client.annotation.Client;
 import io.micronaut.reactor.http.client.ReactorHttpClient;
@@ -37,6 +42,7 @@ import java.util.concurrent.TimeUnit;
 
 import static io.micronaut.http.HttpRequest.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 /**
  * Integration tests for MCP tool invocation that require a running executor.
@@ -76,6 +82,9 @@ class McpToolControllerRunnerTest {
 
     @Inject
     FlowRepositoryInterface flowRepository;
+
+    @Inject
+    ExecutionRepositoryInterface executionRepository;
 
     // -------------------------------------------------------------------------
     // Tool invocation — requires a running executor to process executions
@@ -165,6 +174,62 @@ class McpToolControllerRunnerTest {
         assertThat(body).contains("\"result\"");
         assertThat(body).contains("\"isError\":true");
         assertThat(body).contains("Failed to execute flow");
+    }
+
+    @Test
+    void givenMcpToolCall_whenExecutionCreated_thenMcpServerAndSessionLabelsAreSet() throws InterruptedException {
+        // Given
+        String serverId = saveServer(true, null);
+        String flowId = IdUtils.create();
+        McpToolTrigger trigger = McpToolTrigger.builder()
+            .id("mcp-trigger")
+            .type(McpToolTrigger.class.getName())
+            .toolName("tool-" + flowId.toLowerCase())
+            .title("Label Test Tool")
+            .toolDescription("Verifies MCP labels are stamped on the execution")
+            .mcpServer(serverId)
+            .build();
+
+        CountDownLatch completionLatch = new CountDownLatch(1);
+        CountDownLatch continueLatch = new CountDownLatch(1);
+        CountDownLatchTask task = CountDownLatchTask.getTaskForCountDownLatch(completionLatch, continueLatch, Duration.ofSeconds(10));
+        flowRepository.create(GenericFlow.of(
+            Flow.builder()
+                .id(flowId)
+                .namespace(TEST_NAMESPACE)
+                .tenantId(TenantService.MAIN_TENANT)
+                .tasks(List.of(task))
+                .triggers(List.of(trigger))
+                .build()
+        ));
+
+        String sessionId = initialize(serverId);
+        McpSchema.JSONRPCRequest callRequest = new McpSchema.JSONRPCRequest(
+            McpSchema.JSONRPC_VERSION,
+            McpSchema.METHOD_TOOLS_CALL,
+            3,
+            new McpSchema.CallToolRequest(trigger.getToolName(), Map.of(), null)
+        );
+
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        scheduler.schedule(continueLatch::countDown, 1, TimeUnit.SECONDS);
+        try {
+            // When
+            client.toBlocking().retrieve(mcpPost(serverId, callRequest, sessionId), String.class);
+            assertThat(completionLatch.await(5, TimeUnit.SECONDS)).isTrue();
+        } finally {
+            scheduler.shutdown();
+        }
+
+        // Then
+        ArrayListTotal<Execution> executions = executionRepository.findByFlowId(TenantService.MAIN_TENANT, TEST_NAMESPACE, flowId, Pageable.unpaged());
+        assertThat(executions).hasSize(1);
+        assertThat(executions.getFirst().getLabels())
+            .extracting(Label::key, Label::value)
+            .contains(
+                tuple(Label.MCP_SERVER_ID, serverId),
+                tuple(Label.MCP_SESSION_ID, sessionId)
+            );
     }
 
     private String saveServer(boolean enabled, String systemPrompt) {
