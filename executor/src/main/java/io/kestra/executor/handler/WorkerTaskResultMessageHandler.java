@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import io.kestra.core.exceptions.FlowNotFoundException;
 import io.kestra.core.exceptions.InternalException;
+import io.kestra.core.executor.WorkerJobRunningStateStore;
 import io.kestra.core.runners.FlowMetaStoreInterface;
 import io.kestra.core.runners.WorkerTaskResult;
 import io.kestra.executor.ExecutionStateStore;
@@ -27,6 +28,9 @@ public class WorkerTaskResultMessageHandler implements ExecutorMessageHandler<Wo
     @Inject
     private FlowMetaStoreInterface flowMetaStore;
 
+    @Inject
+    private WorkerJobRunningStateStore workerJobRunningStateStore;
+
     @Override
     public Optional<ExecutorContext> handle(WorkerTaskResult message) {
         if (log.isDebugEnabled()) {
@@ -38,6 +42,11 @@ public class WorkerTaskResultMessageHandler implements ExecutorMessageHandler<Wo
             ExecutorContext current = new ExecutorContext(execution);
 
             if (execution.hasTaskRunJoinable(message.getTaskRun())) {
+                // remove the worker job running
+                if (message.getTaskRun().getState().isTerminated()) {
+                    workerJobRunningStateStore.deleteByKey(message.getTaskRun().getId());
+                }
+
                 try {
                     // process worker task result
                     executorService.addWorkerTaskResult(
