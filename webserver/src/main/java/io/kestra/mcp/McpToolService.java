@@ -136,7 +136,7 @@ public class McpToolService {
                     emitter,
                     flow
                 ))
-                .timeout(mcpConfig.)
+                .timeout(mcpConfig.getToolExecutionTimeout())
                 .last()
                 .map(Event::getData)
                 .doFinally(signalType -> streamingService.unregisterSubscriber(execution.getId(), subscriberId));
@@ -149,7 +149,9 @@ public class McpToolService {
         return flowRepositoryInterface.find(Pageable.unpaged(), tenantId, null).stream()
             .filter(flow ->
                 flow.getTriggers().stream().anyMatch(trigger ->
-                    trigger.getClass().equals(McpToolTrigger.class) && ((McpToolTrigger) trigger).getMcpServer().equals(serverId)
+                    trigger.getClass().equals(McpToolTrigger.class) && serverId.equals(
+                        Objects.requireNonNullElse(((McpToolTrigger) trigger).getMcpServer(), McpToolTrigger.DEFAULT_SERVER_ID)
+                    )
                 )
             ).toList();
     }

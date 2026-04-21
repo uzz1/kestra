@@ -10,14 +10,13 @@ import java.time.temporal.ChronoUnit;
 @Data
 @ConfigurationProperties("kestra.mcp")
 public class McpConfig {
-    private ToolCacheConfig toolCacheConfig;
+    private ToolCacheConfig toolCacheConfig = new ToolCacheConfig();
     private Duration toolExecutionTimeout = Duration.of(5, ChronoUnit.MINUTES);
 
     @Getter
     @Data
-    public class ToolCacheConfig {
-        private final Long maximumSize = 250L;
-        private final Duration expireAfterAccess = Duration.of(5, ChronoUnit.MINUTES);
-
+    public static class ToolCacheConfig {
+        private Long maximumSize = 250L;
+        private Duration expireAfterAccess = Duration.of(5, ChronoUnit.MINUTES);
     }
 }
