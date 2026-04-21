@@ -160,7 +160,7 @@ public abstract class AbstractMcpSessionRepositoryTest {
         McpSession original = mcpSessionRepository.save(createSession(tenant));
         McpSession updated = new McpSession(
             original.tenantId(), original.serverId(),
-            original.sessionId(), "new-node", null
+            original.sessionId(), "new-node", null, false
         );
 
         // When
@@ -179,6 +179,6 @@ public abstract class AbstractMcpSessionRepositoryTest {
     }
 
     private static McpSession createSession(String tenantId, String serverId, String sseNode) {
-        return new McpSession(tenantId, serverId, IdUtils.create(), sseNode, null);
+        return new McpSession(tenantId, serverId, IdUtils.create(), sseNode, null, false);
     }
 }

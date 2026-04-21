@@ -12,7 +12,7 @@ import java.util.UUID;
 public class McpSessionFactory {
 
     @Inject
-    SessionProxyRepository sessionProxyRepository;
+    McpSessionService mcpSessionService;
 
     public KestraMcpTransportContext build(String tenantId, String serverId, @Nullable String sessionId) {
         return KestraMcpTransportContext.builder()

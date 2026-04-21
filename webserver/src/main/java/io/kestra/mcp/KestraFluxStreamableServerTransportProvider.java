@@ -36,7 +36,7 @@ public class KestraFluxStreamableServerTransportProvider implements McpStreamabl
 
     private McpStreamableServerSession.Factory sessionFactory;
 
-    SessionProxyRepository sessionProxyRepository;
+    McpSessionService mcpSessionService;
 
     private final AtomicBoolean isClosing = new AtomicBoolean(false);
 
@@ -45,16 +45,16 @@ public class KestraFluxStreamableServerTransportProvider implements McpStreamabl
     private final McpErrorResponseMapper mcpErrorResponseMapper;
 
     private final KeepAliveScheduler keepAliveScheduler = KeepAliveScheduler
-        .builder(() -> (isClosing.get()) ? Flux.empty() : Flux.fromIterable(this.sessionProxyRepository.listMcpStreamableServerSession()))
+        .builder(() -> (isClosing.get()) ? Flux.empty() : Flux.fromIterable(this.mcpSessionService.listMcpStreamableServerSession()))
         .initialDelay(KEEP_ALIVE_INTERVAL)
         .interval(KEEP_ALIVE_INTERVAL)
         .build();;
 
 
 
-    public KestraFluxStreamableServerTransportProvider(McpErrorResponseMapper mcpErrorResponseMapper, SessionProxyRepository sessionProxyRepository) {
+    public KestraFluxStreamableServerTransportProvider(McpErrorResponseMapper mcpErrorResponseMapper, McpSessionService mcpSessionService) {
         this.mcpErrorResponseMapper = mcpErrorResponseMapper;
-        this.sessionProxyRepository = sessionProxyRepository;
+        this.mcpSessionService = mcpSessionService;
         this.keepAliveScheduler.start();
     }
 
@@ -65,28 +65,25 @@ public class KestraFluxStreamableServerTransportProvider implements McpStreamabl
 
     @Override
     public Mono<Void> notifyClients(String method, Object params) {
-        logger.debug("Attempting to broadcast message to {} local session(s)", sessionProxyRepository.listMcpStreamableServerSession().size());
+        logger.debug("Attempting to broadcast message to {} local session(s)", mcpSessionService.listMcpStreamableServerSession().size());
 
-        Mono<Void> localBroadcast = Flux.fromIterable(sessionProxyRepository.listMcpStreamableServerSession())
+        return Flux.fromIterable(mcpSessionService.listMcpStreamableServerSession())
             .flatMap(session -> session.sendNotification(method, params)
-                .doOnError(
-                    e -> logger.error("Failed to send message to session {}: {}", session.getId(), e.getMessage()))
+                .doOnError(e -> logger.error("Failed to send message to session {}: {}", session.getId(), e.getMessage()))
                 .onErrorComplete())
             .then();
-
-        return localBroadcast.then(sessionProxyRepository.notifyRemoteSessions(method, params));
     }
 
     @Override
     public Mono<Void> closeGracefully() {
         return Mono.defer(() -> {
             this.isClosing.set(true);
-            return Flux.fromIterable(sessionProxyRepository.listMcpStreamableServerSession())
-                .doFirst(() -> logger.debug("Initiating graceful shutdown with {} active sessions", sessionProxyRepository.listMcpStreamableServerSession().size()))
+            return Flux.fromIterable(mcpSessionService.listMcpStreamableServerSession())
+                .doFirst(() -> logger.debug("Initiating graceful shutdown with {} active sessions", mcpSessionService.listMcpStreamableServerSession().size()))
                 .flatMap(McpStreamableServerSession::closeGracefully)
                 .then();
         }).then().doOnSuccess(v -> {
-            sessionProxyRepository.clear();
+            mcpSessionService.clear();
             this.keepAliveScheduler.shutdown();
         });
     }
@@ -130,11 +127,11 @@ public class KestraFluxStreamableServerTransportProvider implements McpStreamabl
             );
         }
 
-        Optional<McpStreamableServerSession> session = sessionProxyRepository.findMcpStreamableServerSession(transportContext);
+        Optional<McpStreamableServerSession> session = mcpSessionService.findMcpStreamableServerSession(transportContext);
         if (session.isEmpty()) {
             // The session may be owned by another node. Take over SSE ownership so that
             // server-to-client notifications are routed to this instance going forward.
-            boolean sessionExistsOnAnotherNode = sessionProxyRepository.findKestraSessionProxy(transportContext).isPresent();
+            boolean sessionExistsOnAnotherNode = mcpSessionService.sessionExists(transportContext);
             if (!sessionExistsOnAnotherNode) {
                 return buildErrorResponse(
                     "Session not found.",
@@ -156,7 +153,7 @@ public class KestraFluxStreamableServerTransportProvider implements McpStreamabl
                     new McpSchema.Implementation("kestra-proxy-client", "1.0.0")
                 )
             ).session();
-            sessionProxyRepository.takeSseOwnership(transportContext, takenSession);
+            mcpSessionService.takeSseOwnership(transportContext, takenSession);
             session = Optional.of(takenSession);
         }
 
@@ -167,7 +164,7 @@ public class KestraFluxStreamableServerTransportProvider implements McpStreamabl
                 .listeningStream(sessionTransport);
             sink.onDispose(() -> {
                 listeningStream.close();
-                sessionProxyRepository.deregisterSseSession(transportContext);
+                mcpSessionService.deregisterSseSession(transportContext);
             });
         }).contextWrite(ctx -> ctx.put(McpTransportContext.KEY, transportContext));
 
@@ -206,7 +203,7 @@ public class KestraFluxStreamableServerTransportProvider implements McpStreamabl
                 typeReference);
             McpStreamableServerSession.McpStreamableServerSessionInit init = this.sessionFactory
                 .startSession(initializeRequest);
-            sessionProxyRepository.addProxyForMcpStreamableServerSession(transportContext, init.session());
+            mcpSessionService.addProxyForMcpStreamableServerSession(transportContext, init.session());
             return init.initResult().map(initializeResult ->
                 new McpSchema.JSONRPCResponse(
                     McpSchema.JSONRPC_VERSION,
@@ -230,11 +227,11 @@ public class KestraFluxStreamableServerTransportProvider implements McpStreamabl
             );
         }
 
-        Optional<McpStreamableServerSession> session = sessionProxyRepository.findMcpStreamableServerSession(transportContext);
+        Optional<McpStreamableServerSession> session = mcpSessionService.findMcpStreamableServerSession(transportContext);
         if (session.isEmpty()) {
             // The session may be owned by a different server instance. Check the repository
             // to distinguish "session exists elsewhere" from "session does not exist at all".
-            boolean sessionExistsOnAnotherNode = sessionProxyRepository.findKestraSessionProxy(transportContext).isPresent();
+            boolean sessionExistsOnAnotherNode = mcpSessionService.sessionExists(transportContext);
             if (!sessionExistsOnAnotherNode) {
                 return buildErrorResponse(
                     "Session not found.",
@@ -321,7 +318,7 @@ public class KestraFluxStreamableServerTransportProvider implements McpStreamabl
             );
         }
 
-        sessionProxyRepository.close(transportContext);
+        mcpSessionService.close(transportContext);
 
         return Mono.just(HttpResponse.ok());
     }

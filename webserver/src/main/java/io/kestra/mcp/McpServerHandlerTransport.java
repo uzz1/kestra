@@ -35,7 +35,7 @@ public class McpServerHandlerTransport {
     McpRepositoryInterface mcpRepository;
 
     @Inject
-    SessionProxyRepository sessionProxyRepository;
+    McpSessionService mcpSessionService;
 
     public KestraFluxStreamableServerTransportProvider getServerHandler(
         KestraMcpTransportContext kestraMcpTransportContext
@@ -44,7 +44,7 @@ public class McpServerHandlerTransport {
             log.debug("Building server for handler transportContext: {}", kestraMcpTransportContext);
             KestraFluxStreamableServerTransportProvider transportProvider = new KestraFluxStreamableServerTransportProvider(
                 mcpErrorResponseMapper,
-                sessionProxyRepository
+                mcpSessionService
             );
             servers.put(handlerKey, buildServer(handlerKey, transportProvider));
             return transportProvider;

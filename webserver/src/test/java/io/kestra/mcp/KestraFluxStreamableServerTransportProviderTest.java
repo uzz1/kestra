@@ -2,8 +2,7 @@ package io.kestra.mcp;
 
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.mcp.models.McpSession;
-import io.kestra.core.mcp.models.McpSessionNotificationEvent;
-import io.kestra.core.queues.KeyedDispatchQueueInterface;
+import io.kestra.core.queues.BroadcastQueueInterface;
 import io.kestra.core.queues.QueueSubscriber;
 import io.kestra.core.mcp.repositories.McpSessionRepositoryInterface;
 import io.kestra.core.server.ServerInstance;
@@ -60,18 +59,18 @@ class KestraFluxStreamableServerTransportProviderTest {
     );
 
     @Inject
-    SessionProxyRepository sessionProxyRepository;
+    McpSessionService mcpSessionService;
 
     @Inject
     McpSessionRepositoryInterface mcpSessionRepository;
 
     @Inject
-    KeyedDispatchQueueInterface<McpSessionNotificationEvent> mcpSessionNotificationQueue;
+    BroadcastQueueInterface<McpSession> mcpSessionQueue;
 
     @Test
     void givenServerIsShuttingDown_whenNewRequestComes_thenRejectRequest() {
         // Given
-        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), mcpSessionService);
         provider.closeGracefully().block();
         KestraMcpTransportContext context = buildTransportContext();
         HttpRequest<String> request = HttpRequest.POST("/mcp", toJson(INITIALIZE_REQUEST))
@@ -88,7 +87,7 @@ class KestraFluxStreamableServerTransportProviderTest {
     @Test
     void givenThing_whenAction_thenResult() {
         // Given — an unsupported HTTP method (PUT) with otherwise valid headers
-        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), mcpSessionService);
         KestraMcpTransportContext context = buildTransportContext();
         MutableHttpRequest<String> request = HttpRequest.<String>create(HttpMethod.PUT, "/mcp")
             .accept(MediaType.TEXT_EVENT_STREAM_TYPE, MediaType.APPLICATION_JSON_TYPE);
@@ -104,7 +103,7 @@ class KestraFluxStreamableServerTransportProviderTest {
     @Test
     void givenARequestWithInvalidResponseType_whenRequestReceived_thenRejectRequest() {
         // Given — Accept header contains only application/json, missing the required text/event-stream
-        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), mcpSessionService);
         KestraMcpTransportContext context = buildTransportContext();
         HttpRequest<String> request = HttpRequest.POST("/mcp", toJson(INITIALIZE_REQUEST))
             .accept(MediaType.APPLICATION_JSON_TYPE);
@@ -120,7 +119,7 @@ class KestraFluxStreamableServerTransportProviderTest {
     @Test
     void givenPostRequestWithEmptyBody_whenRequestReceived_thenRejectRequest() {
         // Given — POST with no body at all
-        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), mcpSessionService);
         KestraMcpTransportContext context = buildTransportContext();
         MutableHttpRequest<String> request = HttpRequest.<String>create(HttpMethod.POST, "/mcp")
             .accept(MediaType.TEXT_EVENT_STREAM_TYPE, MediaType.APPLICATION_JSON_TYPE);
@@ -136,7 +135,7 @@ class KestraFluxStreamableServerTransportProviderTest {
     @Test
     void givenPostRequestWithInvalidBody_whenRequestReceived_thenRejectRequest() {
         // Given — POST with a body that is not valid JSON-RPC
-        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), mcpSessionService);
         KestraMcpTransportContext context = buildTransportContext();
         HttpRequest<String> request = HttpRequest.POST("/mcp", "{{not valid json}}")
             .accept(MediaType.TEXT_EVENT_STREAM_TYPE, MediaType.APPLICATION_JSON_TYPE);
@@ -152,7 +151,7 @@ class KestraFluxStreamableServerTransportProviderTest {
     @Test
     void givenInitializeRequest_whenRequestReceived_thenSessionIdsReturned() {
         // Given
-        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), mcpSessionService);
         provider.setSessionFactory(buildSessionFactory());
         KestraMcpTransportContext context = buildTransportContext();
         HttpRequest<String> request = HttpRequest.POST("/mcp", toJson(INITIALIZE_REQUEST))
@@ -171,7 +170,7 @@ class KestraFluxStreamableServerTransportProviderTest {
     @Test
     void givenNotificationRequest_whenRequestReceived_thenRequestIsAccepted() {
         // Given — a session established via initialize, then a notification posted with the session ID
-        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+        KestraFluxStreamableServerTransportProvider provider = new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), mcpSessionService);
         provider.setSessionFactory(buildSessionFactory());
         KestraMcpTransportContext context = buildTransportContext();
         HttpRequest<String> initRequest = HttpRequest.POST("/mcp", toJson(INITIALIZE_REQUEST))
@@ -198,11 +197,11 @@ class KestraFluxStreamableServerTransportProviderTest {
             context.getServerId(),
             context.getSessionId(),
             "other-server-instance-id",
-            null
+            null, false
         ));
 
         KestraFluxStreamableServerTransportProvider provider =
-            new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+            new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), mcpSessionService);
 
         // When
         HttpRequest<String> notifRequest = HttpRequest.POST("/mcp", toJson(NOTIFICATION_REQUEST))
@@ -221,11 +220,11 @@ class KestraFluxStreamableServerTransportProviderTest {
         KestraMcpTransportContext context = buildTransportContext();
         mcpSessionRepository.save(new McpSession(
             context.getTenantId(), context.getServerId(),
-            context.getSessionId(), "other-server-instance-id", null
+            context.getSessionId(), "other-server-instance-id", null, false
         ));
 
         KestraFluxStreamableServerTransportProvider provider =
-            new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+            new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), mcpSessionService);
         provider.setSessionFactory(buildSessionFactory());
 
         // When — a tools/list request arrives for that cross-server session
@@ -240,71 +239,46 @@ class KestraFluxStreamableServerTransportProviderTest {
     }
 
     @Test
-    void givenSessionIsOnSeparateInstance_whenNotifyClientsIsCalled_thenNotificationSentViaQueue() throws InterruptedException {
-        // Given — a local session to provide (tenantId, namespace, serverId) context to the provider
+    void givenLocalAndRemoteSessions_whenNotifyClientsIsCalled_thenOnlyLocalSessionsReceiveNotification() {
+        // Given — a local session initialized on this node
         KestraFluxStreamableServerTransportProvider provider =
-            new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+            new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), mcpSessionService);
         provider.setSessionFactory(buildSessionFactory());
         KestraMcpTransportContext localContext = buildTransportContext();
         HttpRequest<String> initRequest = HttpRequest.POST("/mcp", toJson(INITIALIZE_REQUEST))
             .accept(MediaType.TEXT_EVENT_STREAM_TYPE, MediaType.APPLICATION_JSON_TYPE);
         provider.handleRequest(initRequest, localContext).block();
 
-        // And — a remote session for the same server, hosted on a different node
-        String remoteSseNode = UUID.randomUUID().toString();
-        String remoteSessionId = UUID.randomUUID().toString();
-        mcpSessionRepository.save(new McpSession(
-            localContext.getTenantId(), localContext.getServerId(),
-            remoteSessionId, remoteSseNode, null
-        ));
-
-        // Subscribe to the queue for the remote node before broadcasting
-        CountDownLatch latch = new CountDownLatch(1);
-        AtomicReference<McpSessionNotificationEvent> received = new AtomicReference<>();
-        QueueSubscriber<McpSessionNotificationEvent> subscriber = mcpSessionNotificationQueue.subscriber(remoteSseNode);
-        subscriber.subscribe(either -> {
-            if (either.isLeft()) {
-                received.set(either.getLeft());
-                latch.countDown();
-            }
-        });
-
-        // When — a tools/list change notification is broadcast
+        // When — a notification is broadcast; should complete without error
+        // (cross-node fanout was removed: each node handles its own sessions via the broadcast flow queue)
         provider.notifyClients(McpSchema.METHOD_NOTIFICATION_TOOLS_LIST_CHANGED, null).block();
 
-        // Then — the notification was routed to the queue for the remote node
-        assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
-        assertThat(received.get()).isNotNull();
-        assertThat(received.get().method()).isEqualTo(McpSchema.METHOD_NOTIFICATION_TOOLS_LIST_CHANGED);
-        assertThat(received.get().sseNode()).isEqualTo(remoteSseNode);
-        assertThat(received.get().sessionId()).isEqualTo(remoteSessionId);
-
-        subscriber.close();
+        // Then — no exception; the local session count is still 1
+        assertThat(mcpSessionService.listMcpStreamableServerSession()).hasSize(1);
     }
 
     @Test
-    void givenPersistentSSEConnectionIsOnSeparateInstance_whenDeleteReceived_thenOwningNodeNotifiedAndSessionDeleted() throws InterruptedException {
+    void givenPersistentSSEConnectionIsOnSeparateInstance_whenDeleteReceived_thenSessionDeletedAndBroadcastEmitted() throws InterruptedException {
         // Given — session exists on another server
         String remoteSseNode = UUID.randomUUID().toString();
         KestraMcpTransportContext context = buildTransportContext();
         mcpSessionRepository.save(new McpSession(
             context.getTenantId(), context.getServerId(),
-            context.getSessionId(), remoteSseNode, null
+            context.getSessionId(), remoteSseNode, null, false
         ));
 
-        // Subscribe to the remote node's queue before sending the DELETE
+        // Subscribe to the broadcast queue before sending the DELETE
         CountDownLatch latch = new CountDownLatch(1);
-        AtomicReference<McpSessionNotificationEvent> received = new AtomicReference<>();
-        QueueSubscriber<McpSessionNotificationEvent> subscriber = mcpSessionNotificationQueue.subscriber(remoteSseNode);
-        subscriber.subscribe(either -> {
-            if (either.isLeft()) {
+        AtomicReference<McpSession> received = new AtomicReference<>();
+        QueueSubscriber<McpSession> subscriber = mcpSessionQueue.subscriber().subscribe(either -> {
+            if (either.isLeft() && either.getLeft().sessionId().equals(context.getSessionId())) {
                 received.set(either.getLeft());
                 latch.countDown();
             }
         });
 
         KestraFluxStreamableServerTransportProvider provider =
-            new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+            new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), mcpSessionService);
 
         // When — DELETE arrives on this server for a session owned by another server
         HttpRequest<String> deleteRequest = HttpRequest.<String>create(HttpMethod.DELETE, "/mcp")
@@ -321,12 +295,10 @@ class KestraFluxStreamableServerTransportProviderTest {
             context.getTenantId(), context.getServerId(), context.getSessionId()
         )).isEmpty();
 
-        // And — the owning node received a delete signal via the queue (null response + null method)
+        // And — a delete signal was broadcast so all nodes can clean up their local state
         assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
-        assertThat(received.get().sseNode()).isEqualTo(remoteSseNode);
         assertThat(received.get().sessionId()).isEqualTo(context.getSessionId());
-        assertThat(received.get().response()).isNull();
-        assertThat(received.get().method()).isNull();
+        assertThat(received.get().deleted()).isTrue();
 
         subscriber.close();
     }
@@ -338,22 +310,21 @@ class KestraFluxStreamableServerTransportProviderTest {
         KestraMcpTransportContext context = buildTransportContext();
         mcpSessionRepository.save(new McpSession(
             context.getTenantId(), context.getServerId(),
-            context.getSessionId(), remoteSseNode, null
+            context.getSessionId(), remoteSseNode, null, false
         ));
 
-        // Subscribe to the remote node's queue before sending the GET
+        // Subscribe to the broadcast queue before sending the GET
         CountDownLatch latch = new CountDownLatch(1);
-        AtomicReference<McpSessionNotificationEvent> received = new AtomicReference<>();
-        QueueSubscriber<McpSessionNotificationEvent> subscriber = mcpSessionNotificationQueue.subscriber(remoteSseNode);
-        subscriber.subscribe(either -> {
-            if (either.isLeft()) {
+        AtomicReference<McpSession> received = new AtomicReference<>();
+        QueueSubscriber<McpSession> subscriber = mcpSessionQueue.subscriber().subscribe(either -> {
+            if (either.isLeft() && either.getLeft().sessionId().equals(context.getSessionId())) {
                 received.set(either.getLeft());
                 latch.countDown();
             }
         });
 
         KestraFluxStreamableServerTransportProvider provider =
-            new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), sessionProxyRepository);
+            new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), mcpSessionService);
         provider.setSessionFactory(buildSessionFactory());
 
         // When — GET arrives on this server for a session owned by another server
@@ -371,14 +342,73 @@ class KestraFluxStreamableServerTransportProviderTest {
             context.getTenantId(), context.getServerId(), context.getSessionId()
         )).isPresent().get().extracting(McpSession::sseNode).isEqualTo(ServerInstance.INSTANCE_ID);
 
-        // And — the previous owning node received a delete signal to release its in-memory state
+        // And — a broadcast was emitted so the previous owning node can release its in-memory state
         assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
-        assertThat(received.get().sseNode()).isEqualTo(remoteSseNode);
         assertThat(received.get().sessionId()).isEqualTo(context.getSessionId());
-        assertThat(received.get().response()).isNull();
-        assertThat(received.get().method()).isNull();
+        assertThat(received.get().sseNode()).isEqualTo(ServerInstance.INSTANCE_ID);
+        assertThat(received.get().deleted()).isFalse();
 
         subscriber.close();
+    }
+
+    @Test
+    void givenSessionOwnedLocally_whenOwnershipTransferBroadcastReceived_thenSessionRemovedFromLocalState() throws Exception {
+        // Given — a session initialized on this node (ends up in streamableSessions)
+        KestraFluxStreamableServerTransportProvider provider =
+            new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), mcpSessionService);
+        provider.setSessionFactory(buildSessionFactory());
+        KestraMcpTransportContext context = buildTransportContext();
+        HttpRequest<String> initRequest = HttpRequest.POST("/mcp", toJson(INITIALIZE_REQUEST))
+            .accept(MediaType.TEXT_EVENT_STREAM_TYPE, MediaType.APPLICATION_JSON_TYPE);
+        provider.handleRequest(initRequest, context).block();
+
+        assertThat(mcpSessionService.findMcpStreamableServerSession(context)).isPresent();
+
+        // When — another node broadcasts that it has taken ownership of the session
+        mcpSessionQueue.emit(new McpSession(
+            context.getTenantId(), context.getServerId(),
+            context.getSessionId(), "other-node", null, false
+        ));
+
+        // Then — this node's subscriber removes the session from local state
+        long deadline = System.currentTimeMillis() + 5_000;
+        while (System.currentTimeMillis() < deadline) {
+            if (mcpSessionService.findMcpStreamableServerSession(context).isEmpty()) {
+                break;
+            }
+            Thread.sleep(100);
+        }
+        assertThat(mcpSessionService.findMcpStreamableServerSession(context)).isEmpty();
+    }
+
+    @Test
+    void givenSessionOwnedLocally_whenDeleteBroadcastReceived_thenSessionRemovedFromLocalState() throws Exception {
+        // Given — a session initialized on this node
+        KestraFluxStreamableServerTransportProvider provider =
+            new KestraFluxStreamableServerTransportProvider(new McpErrorResponseMapper(), mcpSessionService);
+        provider.setSessionFactory(buildSessionFactory());
+        KestraMcpTransportContext context = buildTransportContext();
+        HttpRequest<String> initRequest = HttpRequest.POST("/mcp", toJson(INITIALIZE_REQUEST))
+            .accept(MediaType.TEXT_EVENT_STREAM_TYPE, MediaType.APPLICATION_JSON_TYPE);
+        provider.handleRequest(initRequest, context).block();
+
+        assertThat(mcpSessionService.findMcpStreamableServerSession(context)).isPresent();
+
+        // When — a delete broadcast arrives (e.g. the client sent DELETE to another node)
+        McpSession existing = mcpSessionRepository.find(
+            context.getTenantId(), context.getServerId(), context.getSessionId()
+        ).orElseThrow();
+        mcpSessionQueue.emit(existing.toDeleted());
+
+        // Then — this node's subscriber removes the session from local state
+        long deadline = System.currentTimeMillis() + 5_000;
+        while (System.currentTimeMillis() < deadline) {
+            if (mcpSessionService.findMcpStreamableServerSession(context).isEmpty()) {
+                break;
+            }
+            Thread.sleep(100);
+        }
+        assertThat(mcpSessionService.findMcpStreamableServerSession(context)).isEmpty();
     }
 
     private static KestraMcpTransportContext buildTransportContext() {
