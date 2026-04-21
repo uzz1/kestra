@@ -13,6 +13,8 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import lombok.extern.slf4j.Slf4j;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
@@ -31,8 +33,15 @@ public class McpSessionService {
 
     private QueueSubscriber<McpSession> sessionSubscriber;
 
+    static final Duration SESSION_PURGE_AGE = Duration.ofHours(48);
+
     @PostConstruct
     public void startNotificationConsumer() {
+        int purged = sessionRepository.purgeOlderThan(Instant.now().minus(SESSION_PURGE_AGE));
+        if (purged > 0) {
+            log.info("Purged {} orphaned MCP sessions older than {}", purged, SESSION_PURGE_AGE);
+        }
+
         sessionSubscriber = mcpSessionQueue.subscriber().subscribe(either -> {
             if (either.isRight()) {
                 log.warn("Failed to deserialize MCP session event: {}", either.getRight().getMessage());

@@ -1,5 +1,7 @@
 package io.kestra.core.mcp.repositories;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 
@@ -173,6 +175,54 @@ public abstract class AbstractMcpSessionRepositoryTest {
         assertThat(found).isPresent();
         assertThat(found.get().sseNode()).isEqualTo("new-node");
     }
+
+    @Test
+    void givenSessionOlderThan48Hours_whenPurgeOlderThan_thenSessionDeleted() {
+        // Given
+        String tenant = TestsUtils.randomTenant(this.getClass().getSimpleName());
+        McpSession session = mcpSessionRepository.save(createSession(tenant));
+        backdateCreatedAt(session.sessionId(), Instant.now().minus(3, ChronoUnit.DAYS));
+
+        // When
+        int purged = mcpSessionRepository.purgeOlderThan(Instant.now().minus(48, ChronoUnit.HOURS));
+
+        // Then
+        assertThat(purged).isGreaterThanOrEqualTo(1);
+        assertThat(mcpSessionRepository.find(tenant, session.serverId(), session.sessionId())).isEmpty();
+    }
+
+    @Test
+    void givenSessionNewerThan48Hours_whenPurgeOlderThan_thenSessionRetained() {
+        // Given
+        String tenant = TestsUtils.randomTenant(this.getClass().getSimpleName());
+        McpSession session = mcpSessionRepository.save(createSession(tenant));
+
+        // When
+        int purged = mcpSessionRepository.purgeOlderThan(Instant.now().minus(48, ChronoUnit.HOURS));
+
+        // Then — the just-created session must still exist
+        assertThat(mcpSessionRepository.find(tenant, session.serverId(), session.sessionId())).isPresent();
+        // purge count may be non-zero due to sessions from other tests, but this session was not touched
+    }
+
+    @Test
+    void givenMixedSessions_whenPurgeOlderThan_thenOnlyOldSessionsDeleted() {
+        // Given
+        String tenant = TestsUtils.randomTenant(this.getClass().getSimpleName());
+        McpSession old = mcpSessionRepository.save(createSession(tenant));
+        McpSession recent = mcpSessionRepository.save(createSession(tenant));
+        backdateCreatedAt(old.sessionId(), Instant.now().minus(3, ChronoUnit.DAYS));
+
+        // When
+        mcpSessionRepository.purgeOlderThan(Instant.now().minus(48, ChronoUnit.HOURS));
+
+        // Then
+        assertThat(mcpSessionRepository.find(tenant, old.serverId(), old.sessionId())).isEmpty();
+        assertThat(mcpSessionRepository.find(tenant, recent.serverId(), recent.sessionId())).isPresent();
+    }
+
+    /** Sets {@code created_at} to {@code timestamp} for the given session. Implemented by JDBC-module subclasses. */
+    protected abstract void backdateCreatedAt(String sessionId, Instant timestamp);
 
     private static McpSession createSession(String tenantId) {
         return createSession(tenantId, "server-" + IdUtils.create(), "node-1");

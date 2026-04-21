@@ -1,6 +1,6 @@
 package io.kestra.repository.mysql;
 
-import io.kestra.core.mcp.repositories.AbstractMcpSessionRepositoryTest;
+import io.kestra.jdbc.repository.AbstractJdbcMcpSessionRepositoryTest;
 
-public class MysqlMcpSessionRepositoryTest extends AbstractMcpSessionRepositoryTest {
+public class MysqlMcpSessionRepositoryTest extends AbstractJdbcMcpSessionRepositoryTest {
 }

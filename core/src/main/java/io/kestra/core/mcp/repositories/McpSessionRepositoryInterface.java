@@ -2,6 +2,7 @@ package io.kestra.core.mcp.repositories;
 
 import io.kestra.core.mcp.models.McpSession;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,4 +24,12 @@ public interface McpSessionRepositoryInterface {
     McpSession save(McpSession session);
 
     Optional<McpSession> delete(String tenantId, String sessionId);
+
+    /**
+     * Deletes all sessions whose {@code created_at} timestamp is before the given threshold.
+     *
+     * @param threshold sessions created before this instant are purged
+     * @return number of rows deleted
+     */
+    int purgeOlderThan(Instant threshold);
 }

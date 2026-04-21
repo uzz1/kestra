@@ -1,6 +1,6 @@
 package io.kestra.repository.h2;
 
-import io.kestra.core.mcp.repositories.AbstractMcpSessionRepositoryTest;
+import io.kestra.jdbc.repository.AbstractJdbcMcpSessionRepositoryTest;
 
-public class H2McpSessionRepositoryTest extends AbstractMcpSessionRepositoryTest {
+public class H2McpSessionRepositoryTest extends AbstractJdbcMcpSessionRepositoryTest {
 }

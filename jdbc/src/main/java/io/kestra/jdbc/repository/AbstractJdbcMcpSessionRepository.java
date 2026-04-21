@@ -1,5 +1,7 @@
 package io.kestra.jdbc.repository;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -106,6 +108,16 @@ public abstract class AbstractJdbcMcpSessionRepository extends AbstractJdbcCrudR
         }
         this.jdbcRepository.delete(existing.get());
         return existing;
+    }
+
+    @Override
+    public int purgeOlderThan(Instant threshold) {
+        return jdbcRepository.getDslContextWrapper().transactionResult(configuration -> {
+            DSLContext context = DSL.using(configuration);
+            return context.deleteFrom(jdbcRepository.getTable())
+                .where(DSL.field(DSL.name("created_at"), Timestamp.class).lt(Timestamp.from(threshold)))
+                .execute();
+        });
     }
 
     private Optional<McpSession> findBySessionId(String tenantId, String sessionId) {
