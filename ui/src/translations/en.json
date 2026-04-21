@@ -2200,7 +2200,7 @@
     "mcp": {
         "servers": "MCP Servers",
         "server": "MCP Server",
-        "page_description": "Create and manage MCP (Model Context Protocol) servers to expose your MCP Tool triggers to external AI agents like Claude Desktop, Claude Code, Cursor, Codex, and other MCP-compatible clients.",
+        "page_description": "Expose your Kestra flows as tools for MCP-compatible AI agents",
         "create": "Create Server",
         "save": "Save Changes",
         "connect": "Connect",
