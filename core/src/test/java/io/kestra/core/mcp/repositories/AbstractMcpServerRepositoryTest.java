@@ -240,8 +240,7 @@ public abstract class AbstractMcpServerRepositoryTest {
         mcpServerService.ensureDefaultMcpServer(tenant);
 
         // Then
-        String defaultId = IdUtils.fromParts(McpServer.DEFAULT_NAME, tenant);
-        Optional<McpServer> found = mcpServerRepository.get(tenant, defaultId);
+        Optional<McpServer> found = mcpServerRepository.get(tenant, McpServer.DEFAULT_NAME);
         assertThat(found).isPresent();
         assertThat(found.get().name()).isEqualTo(McpServer.DEFAULT_NAME);
         assertThat(found.get().isDefault()).isTrue();
