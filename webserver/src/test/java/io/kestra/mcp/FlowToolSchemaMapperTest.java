@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class FlowToolSchemaMapperTest {
 
@@ -96,6 +97,16 @@ class FlowToolSchemaMapperTest {
             .expectedSchema(Map.of("type", "object", "additionalProperties", true))
             .build(),
         InputConversionTestCase.builder()
+            .input(JsonInput.builder().type(Type.JSON).jsonSchema("""
+                {"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}
+                """).build())
+            .expectedSchema(Map.of(
+                "type", "object",
+                "properties", Map.of("name", Map.of("type", "string")),
+                "required", List.of("name")
+            ))
+            .build(),
+        InputConversionTestCase.builder()
             .input(MultiselectInput.builder().type(Type.MULTISELECT).itemType(Type.STRING).values(List.of("x", "y")).build())
             .expectedSchema(Map.of("type", "array", "items", Map.of("type", "string", "enum", "x, y"), "uniqueItems", true))
             .build(),
@@ -135,6 +146,15 @@ class FlowToolSchemaMapperTest {
 
     @Builder
     private record InputConversionTestCase(Input<?> input, Map<String, Object> expectedSchema) {}
+
+    @Test
+    void givenJsonInputWithInvalidJsonSchema_whenConvert_thenThrowsIllegalArgumentException() {
+        JsonInput input = JsonInput.builder().type(Type.JSON).jsonSchema("not valid json").build();
+
+        assertThatThrownBy(() -> mapper.convert(input))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("Invalid JSON schema for input");
+    }
 
     @Test
     void givenInputWithDescription_whenConvert_thenDescriptionIncludedInSchema() {

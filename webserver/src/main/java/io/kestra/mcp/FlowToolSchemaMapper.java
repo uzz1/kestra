@@ -244,11 +244,17 @@ public class FlowToolSchemaMapper {
     }
 
 
-    private static Map<String, Object> toObjectType(Input<?> input, Map<String, Object> baseSchema) {
-        baseSchema.put(
-            "additionalProperties", true
-        );
-
+    private Map<String, Object> toObjectType(Input<?> input, Map<String, Object> baseSchema) {
+        if (input instanceof JsonInput jsonInput && jsonInput.getJsonSchema() != null && !jsonInput.getJsonSchema().isBlank()) {
+            try {
+                Map<String, Object> inlineSchema = MAPPER.readValue(jsonInput.getJsonSchema(), MAP_TYPE);
+                baseSchema.putAll(inlineSchema);
+                return baseSchema;
+            } catch (Exception e) {
+                throw new IllegalArgumentException("Invalid JSON schema for input '" + input.getId() + "': " + e.getMessage(), e);
+            }
+        }
+        baseSchema.put("additionalProperties", true);
         return baseSchema;
     }
 
