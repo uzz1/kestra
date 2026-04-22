@@ -27,6 +27,9 @@ public class DefaultStartupHook implements StartupHookInterface {
     @Inject
     private Optional<SettingRepositoryInterface> settingRepositoryProvider;
 
+    @Inject
+    Optional<McpServerService> mcpServerService;
+
     @Override
     public void start(AbstractCommand cmd) {
         if (cmd instanceof ServerCommandInterface && !(cmd instanceof WorkerCommand)) {
@@ -41,8 +44,9 @@ public class DefaultStartupHook implements StartupHookInterface {
    }
 
     private void ensureDefaultMcpServer() {
-        applicationContext.findBean(McpServerService.class)
-            .ifPresent(svc -> svc.ensureDefaultMcpServer(TenantService.MAIN_TENANT));
+        mcpServerService.ifPresent(
+            svc -> svc.ensureDefaultMcpServer(TenantService.MAIN_TENANT)
+        );
     }
 
     private void saveKestraEdition() {
