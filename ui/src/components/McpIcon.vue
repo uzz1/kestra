@@ -30,6 +30,7 @@
         props: {
             title: {
                 type: String,
+                default: undefined,
             },
             fillColor: {
                 type: String,
