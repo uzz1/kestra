@@ -23,7 +23,7 @@
     </span>
 </template>
 
-<script>
+<script lang="ts">
     export default {
         name: "McpIcon",
         emits: ["click"],
