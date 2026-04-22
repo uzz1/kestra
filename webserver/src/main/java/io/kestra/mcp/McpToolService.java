@@ -168,10 +168,10 @@ public class McpToolService {
 
     private record ToolHandlerCacheKey(
         FlowId flowid,
-        McpToolTrigger toolTriggerId
+        String toolTriggerId
     ) {
         private ToolHandlerCacheKey(Flow flow, McpToolTrigger toolTrigger) {
-            this(FlowId.of(flow.getTenantId(), flow.getNamespace(), flow.getId(), flow.getRevision()), toolTrigger);
+            this(FlowId.of(flow.getTenantId(), flow.getNamespace(), flow.getId(), flow.getRevision()), toolTrigger.getId());
         }
     }
 }
