@@ -152,7 +152,7 @@ public class McpToolService {
     }
 
     private List<Flow> fetchFlowWithMcpToolTrigger(String tenantId, String serverId) {
-        return flowRepositoryInterface.find(Pageable.unpaged(), tenantId, null, McpToolTrigger.class).stream()
+        return flowRepositoryInterface.find(Pageable.unpaged(), tenantId, McpToolTrigger.class).stream()
             .filter(flow ->
                 flow.getTriggers().stream().anyMatch(trigger ->
                     trigger.getClass().equals(McpToolTrigger.class) && serverId.equals(

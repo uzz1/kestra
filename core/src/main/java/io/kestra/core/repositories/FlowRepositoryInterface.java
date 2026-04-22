@@ -168,6 +168,11 @@ public interface FlowRepositoryInterface extends QueryBuilderInterface<Flows.Fie
         String namespace,
         @Nullable Class<? extends io.kestra.core.models.triggers.AbstractTrigger> triggerClass);
 
+    ArrayListTotal<Flow> find(
+        Pageable pageable,
+        @Nullable String tenantId,
+        @Nullable Class<? extends io.kestra.core.models.triggers.AbstractTrigger> triggerClass);
+
     ArrayListTotal<FlowWithSource> findWithSource(
         Pageable pageable,
         @Nullable String tenantId,

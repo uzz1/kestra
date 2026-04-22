@@ -10,7 +10,7 @@ import io.kestra.core.mcp.models.McpServer;
 import io.kestra.core.mcp.services.McpServerService;
 import io.kestra.core.tenant.TenantService;
 import io.kestra.core.utils.IdUtils;
-import io.kestra.webserver.models.api.ApiMcpServerServer;
+import io.kestra.webserver.models.api.ApiMcpServer;
 import io.kestra.webserver.responses.PagedResults;
 
 import io.micronaut.core.type.Argument;
