@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
 import static io.kestra.plugin.core.trigger.McpToolTrigger.DEFAULT_SERVER_ID;
 
 @Slf4j
-@Singleton
+@Context
 @Requires(beans = McpServerHandlerTransport.class)
 public class McpServerChangeNotifier {
     private final McpServerHandlerTransport mcpServerHandlerTransport;
