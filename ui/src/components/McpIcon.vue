@@ -1,7 +1,7 @@
 <template>
     <span
         v-bind="$attrs"
-        :aria-hidden="title ? null : 'true'"
+        :aria-hidden="title ? undefined : 'true'"
         :aria-label="title"
         class="material-design-icon mcp-icon"
         role="img"
